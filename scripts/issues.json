@@ -1,0 +1,57 @@
+{
+  "milestones": [
+    "Fase 0 — Fundação",
+    "Fase 1 — Protótipo jogável",
+    "Fase 2 — Crafting",
+    "Fase 3 — Bunkers",
+    "Fase 4 — Servidor",
+    "Fase 5 — Monetização",
+    "Fase 6 — Beta"
+  ],
+  "labels": [
+    ["gameplay", "4ec46e"], ["ui", "4a8dff"], ["arte", "b05cff"], ["backend", "f5b82e"],
+    ["economia", "ff6a3d"], ["legal", "d73a4a"], ["infra", "7d7d8c"]
+  ],
+  "issues": [
+    ["Fase 0 — Fundação", "Publicar protótipo na Vercel", "infra", "Configurar deploy automático da branch main na Vercel para testar no celular."],
+    ["Fase 0 — Fundação", "PWA: manifest e ícone", "infra", "Permitir instalar o jogo no tela inicial do celular."],
+
+    ["Fase 1 — Protótipo jogável", "Combate real com HP e dano", "gameplay", "Substituir o modelo simplificado: heróis e zumbis com HP, ataque, alvo e morte."],
+    ["Fase 1 — Protótipo jogável", "Vantagem elemental no dano", "gameplay", "Aplicar STRONG_AGAINST (+50%) e mostrar indicador visual."],
+    ["Fase 1 — Protótipo jogável", "Habilidades das 6 classes", "gameplay", "Barricada, Tiro na Cabeça, Coquetel, Kit de Trauma, Torreta, Emboscada."],
+    ["Fase 1 — Protótipo jogável", "Magias dos 5 zumbis", "gameplay", "Explosão, lentidão, veneno, atordoamento, invisibilidade."],
+    ["Fase 1 — Protótipo jogável", "Chefes de zona", "gameplay", "Chefe na onda 10 com 2 magias; se falhar, farma a onda anterior."],
+    ["Fase 1 — Protótipo jogável", "Nível e XP dos heróis", "gameplay", "Subir nível com ouro/XP; bônus de profissão cresce com o nível."],
+    ["Fase 1 — Protótipo jogável", "Escolher a equipe de 5", "ui", "Tela para trocar heróis da equipe."],
+    ["Fase 1 — Protótipo jogável", "Tela de ganhos offline", "ui", "Substituir o alert por um modal bonito com o resumo."],
+    ["Fase 1 — Protótipo jogável", "Indicador de Poder (⚡)", "ui", "Número único que resume a força da equipe."],
+    ["Fase 1 — Protótipo jogável", "Sprites pixel art de heróis e zumbis", "arte", "Trocar retângulos por sprites animados (andar, atacar, morrer)."],
+
+    ["Fase 2 — Crafting", "Inventário de itens", "ui", "Listar, filtrar por slot/raridade, desmontar itens."],
+    ["Fase 2 — Crafting", "Equipar itens nos heróis", "gameplay", "4 slots por herói; atributos aplicados no combate."],
+    ["Fase 2 — Crafting", "Tela de Síntese com escolha de materiais", "ui", "Escolher materiais e opcionais; mostrar probabilidades sempre visíveis."],
+    ["Fase 2 — Crafting", "Refinar materiais (3 → 1 tier acima)", "gameplay", "Sumidouro de materiais."],
+    ["Fase 2 — Crafting", "Ferramentas aumentam bônus de profissão", "gameplay", "Item do slot ferramenta soma dropBonus."],
+
+    ["Fase 3 — Bunkers", "Bunker com 5 salas + chefe visível", "gameplay", "Run automática de 1–2 min, com opção de pular."],
+    ["Fase 3 — Bunkers", "Tipos de Bunker", "gameplay", "Militar, Hospital, Laboratório, Central Elétrica, cada um com pool de prêmios."],
+    ["Fase 3 — Bunkers", "Baú do Bunker com animação", "ui", "Abrir baú e revelar prêmios."],
+    ["Fase 3 — Bunkers", "Balancear taxa da Chave de Bunker", "economia", "Meta: ~1 chave por semana de jogo ativo. Simular com script."],
+
+    ["Fase 4 — Servidor", "Configurar Supabase e login", "backend", "Auth (email/Google), tabela de jogadores."],
+    ["Fase 4 — Servidor", "Mover lógica de recompensa para Edge Functions", "backend", "Drops, síntese, bunker e offline calculados no servidor a partir de src/core."],
+    ["Fase 4 — Servidor", "Progresso offline validado no servidor", "backend", "Baseado em timestamps do servidor, nunca do cliente."],
+    ["Fase 4 — Servidor", "Anti-trapaça: limites e logs", "backend", "Rate limit, logs de recompensas, detecção de valores impossíveis."],
+
+    ["Fase 5 — Monetização", "Pagamentos Pix e cartão (Mercado Pago ou Stripe)", "economia", "Webhook credita Créditos só após confirmação do pagamento."],
+    ["Fase 5 — Monetização", "Passe Iniciante R$ 10", "economia", "Compra única: Créditos, herói Raro exclusivo (cosmético), +1h offline, moldura."],
+    ["Fase 5 — Monetização", "Mercado entre jogadores", "economia", "Itens prontos e visíveis por Créditos; taxa de 10% destruída; preços mín/máx por raridade."],
+    ["Fase 5 — Monetização", "Itens vinculados à conta", "economia", "Chaves de Bunker, materiais e baús fechados não podem ir ao mercado."],
+    ["Fase 5 — Monetização", "Revisão jurídica: ECA Digital (Lei 15.211/2025)", "legal", "Validar com advogado: loot boxes, verificação de idade, chat, termos de uso e reembolso."],
+    ["Fase 5 — Monetização", "Verificação de idade", "legal", "Necessária para chat e/ou se o jogo for 18+. Autodeclaração não basta."],
+
+    ["Fase 6 — Beta", "Som e música", "arte", "Efeitos de combate, UI e trilha."],
+    ["Fase 6 — Beta", "Eventos sazonais", "gameplay", "Zumbis e prêmios temporários."],
+    ["Fase 6 — Beta", "Métricas: retenção e conversão", "infra", "D1/D7/D30, tempo até 1º chefe, conversão do passe."]
+  ]
+}
