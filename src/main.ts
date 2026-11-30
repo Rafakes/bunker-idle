@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
 import { teamPower, type Battle } from './core/combat';
+import { bunkerType, createBunkerBattle, enterBunker, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
+import { showChest } from './ui/chest';
 import { createRng } from './core/rng';
 import {
   challengeBoss, createBattle, load, offlineProgress, onKill, onTeamWiped, onWaveCleared, save, teamWithLevels,
@@ -13,6 +15,9 @@ const state = load();
 const rng = createRng(state.seed ^ Date.now());
 let tab: Tab = 'team';
 let battle: Battle = createBattle(state, rng);
+
+/** Bunker em curso: o resultado já foi calculado e entregue; a luta é só a reprodução visual. */
+let bunker: { result: BunkerResult; battle: Battle; done: boolean; ending: boolean } | null = null;
 
 const $ = (id: string) => document.getElementById(id)!;
 const panel = $('panel');
@@ -32,19 +37,53 @@ function refreshHeroStats() {
   });
 }
 
+function startBunker(id: BunkerTypeId) {
+  if (bunker) return;
+  let result: BunkerResult;
+  try {
+    result = enterBunker(state, id, rng);
+  } catch {
+    return;
+  }
+  save(state); // prêmios já são seus, mesmo que feche o jogo agora
+  bunker = { result, battle: createBunkerBattle(state, result.seed, result.zone), done: false, ending: false };
+  rerender();
+}
+
+function finishBunker() {
+  if (!bunker || bunker.done) return;
+  bunker.done = true;
+  const { result } = bunker;
+  showChest(result, () => {
+    bunker = null;
+    rebuildBattle(); // a equipe pode ter itens novos
+    rerender();
+  });
+}
+
 function refreshHud() {
-  $('gold').textContent = `🪙 ${state.gold.toLocaleString('pt-BR')}`;
+  $('skip-btn').hidden = !bunker || bunker.done;
+  if (bunker) {
+    const t = bunkerType(bunker.result.typeId);
+    const room = Math.min(bunker.battle.room, TOTAL_ROOMS);
+    $('zone-label').textContent = `${t.icon} ${t.name} · ${room === TOTAL_ROOMS ? 'CHEFE' : `Sala ${room}/${TOTAL_ROOMS - 1}`}`;
+    $('boss-btn').hidden = true;
+  }
+  // Durante o Bunker, o ouro do baú só aparece quando você o abre.
+  const pendingGold = bunker ? bunker.result.rewards.gold : 0;
+  $('gold').textContent = `🪙 ${(state.gold - pendingGold).toLocaleString('pt-BR')}`;
   $('credits').textContent = `💠 ${state.credits}`;
   $('keys').textContent = `🗝️ ${state.bunkerKeys}`;
+  $('power').textContent = `⚡ ${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}`;
+  if (bunker) return;
   const waveLabel = state.wave === BALANCE.wavesPerZone ? 'CHEFE' : `Onda ${state.wave}/${BALANCE.wavesPerZone - 1}`;
   $('zone-label').textContent = `Zona ${state.zone} · ${waveLabel}${state.farmMode ? ' · farmando' : ''}`;
-  $('power').textContent = `⚡ ${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}`;
   $('boss-btn').hidden = !state.farmMode;
 }
 
 function rerender() {
   refreshHud();
-  renderPanel(panel, tab, { state, rng, rerender, rebuildBattle });
+  renderPanel(panel, tab, { state, rng, rerender, rebuildBattle, startBunker, bunkerRunning: () => !!bunker });
 }
 
 // O painel atualiza no máximo 1x/segundo, para não "roubar" toques.
@@ -63,6 +102,8 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
   }),
 );
 
+$('skip-btn').addEventListener('click', finishBunker);
+
 $('boss-btn').addEventListener('click', () => {
   challengeBoss(state);
   battle.setWave(state.zone, state.wave);
@@ -76,8 +117,17 @@ new Phaser.Game({
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 360, height: 180 },
   scene: new BattleScene({
-    getBattle: () => battle,
+    getBattle: () => bunker?.battle ?? battle,
     onEvents: (events) => {
+      if (bunker) {
+        // Reprodução do Bunker: os prêmios já foram entregues, só acompanha a luta.
+        if (bunker.battle.finished && !bunker.ending) {
+          bunker.ending = true;
+          setTimeout(finishBunker, 1200);
+        }
+        if (events.length) refreshHud();
+        return;
+      }
       for (const e of events) {
         if (e.type === 'kill') {
           const { leveled } = onKill(state, e.kind, rng);

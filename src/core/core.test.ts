@@ -168,3 +168,45 @@ describe('itens (Fase 2)', () => {
     expect(refine(mats, 'metal_t1', 1000)).toBeNull();
   });
 });
+
+import { createBunkerBattle, enterBunker, simulateBunker } from './bunker';
+
+describe('bunker (Fase 3)', () => {
+  it('mesmo seed → mesmo resultado, e a reprodução visual bate certo', () => {
+    const s = newGame();
+    s.zone = 12;
+    for (const id in s.heroes) s.heroes[id].level = 15;
+    const a = simulateBunker(s, 'militar', 1234);
+    const b = simulateBunker(s, 'militar', 1234);
+    expect(a).toEqual(b);
+    // reprodução com FPS irregular (como no celular)
+    const replay = createBunkerBattle(s, 1234, a.zone);
+    const frames = [0.016, 0.033, 0.05, 0.1, 0.007, 0.2];
+    for (let i = 0; !replay.finished && i < 100000; i++) replay.tick(frames[i % frames.length]);
+    const rooms = replay.outcome === 'cleared' ? 6 : replay.room - 1;
+    expect(rooms).toBe(a.roomsCleared);
+  });
+
+  it('gasta a entrada grátis e depois uma chave', () => {
+    const s = newGame();
+    s.bunkerKeys = 1;
+    enterBunker(s, 'militar', createRng(1));
+    expect(s.bunkerKeys).toBe(1);
+    enterBunker(s, 'militar', createRng(2));
+    expect(s.bunkerKeys).toBe(0);
+    expect(() => enterBunker(s, 'militar', createRng(3))).toThrow();
+  });
+
+  it('bunker bloqueado até a zona certa', () => {
+    expect(() => enterBunker(newGame(), 'central', createRng(1))).toThrow();
+  });
+
+  it('limpar tudo dá baú de ouro com 2 itens', () => {
+    const s = newGame();
+    const r = enterBunker(s, 'militar', createRng(1)); // zona 1: fácil
+    expect(r.roomsCleared).toBe(6);
+    expect(r.rewards.chest).toBe('ouro');
+    expect(r.rewards.items).toHaveLength(2);
+    expect(s.items).toHaveLength(2);
+  });
+});

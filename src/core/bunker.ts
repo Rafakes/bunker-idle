@@ -1,34 +1,125 @@
-import { materialId } from '../data/materials';
-import { FAMILIES } from '../data/materials';
-import type { Tier } from '../data/types';
+import { FAMILIES, materialId } from '../data/materials';
+import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
+import { Battle } from './combat';
 import { tierForZone } from './drops';
-import type { Rng } from './rng';
-import { canEnterBunker, todayKey, type GameState } from './state';
+import { createRng, type Rng } from './rng';
+import { canEnterBunker, teamWithLevels, todayKey, type GameState } from './state';
+import { synthesize } from './synthesis';
 
-export interface BunkerReward {
-  roomsCleared: number;
-  gold: number;
-  materials: Record<string, number>;
+export type BunkerTypeId = 'militar' | 'hospital' | 'laboratorio' | 'central';
+
+export interface BunkerType {
+  id: BunkerTypeId;
+  name: string;
+  icon: string;
+  unlockZone: number;
+  /** Famílias de material que caem mais (70%). */
+  families: MaterialFamily[];
+  /** Tipo de item que o baú pode trazer. */
+  slot: ItemSlot;
+  focus: string;
 }
 
-/** Bunker: 5 salas + chefe. Prêmios melhores quanto mais longe a equipe chega. */
-export function runBunker(state: GameState, rng: Rng): BunkerReward {
-  if (!canEnterBunker(state)) throw new Error('Sem entradas no Bunker hoje');
+export const BUNKER_TYPES: BunkerType[] = [
+  { id: 'militar', name: 'Bunker Militar', icon: '🪖', unlockZone: 1, families: ['metal', 'eletronica'], slot: 'arma', focus: 'Armas · Metal' },
+  { id: 'hospital', name: 'Hospital', icon: '🏥', unlockZone: 5, families: ['quimicos', 'tecido'], slot: 'armadura', focus: 'Armaduras · Químicos' },
+  { id: 'laboratorio', name: 'Laboratório', icon: '🧪', unlockZone: 10, families: ['essencia', 'quimicos'], slot: 'acessorio', focus: 'Acessórios · Essência' },
+  { id: 'central', name: 'Central Elétrica', icon: '⚡', unlockZone: 15, families: ['eletronica', 'metal'], slot: 'ferramenta', focus: 'Ferramentas · Eletrônica' },
+];
 
-  if (state.lastBunkerDay === todayKey()) state.bunkerKeys -= 1; // usa chave
-  else state.lastBunkerDay = todayKey(); // usa a entrada grátis
+export const bunkerType = (id: BunkerTypeId) => BUNKER_TYPES.find((b) => b.id === id)!;
 
-  const power = state.zone + rng() * 3;
-  const roomsCleared = Math.min(6, Math.max(1, Math.floor(power / 1.5)));
-  const tier = Math.min(4, tierForZone(state.zone) + (roomsCleared === 6 ? 1 : 0)) as Tier;
+/** Ondas usadas em cada sala: 5 salas cada vez mais duras + chefe. */
+export const ROOM_WAVES = [2, 4, 6, 8, 9, 10];
+export const TOTAL_ROOMS = ROOM_WAVES.length;
+/** O Bunker é 3 zonas mais difícil que a zona atual (no início limpa tudo; depois pede itens). */
+export const BUNKER_ZONE_OFFSET = 3;
+const MAX_SECONDS = 6 * 60;
 
-  const reward: BunkerReward = { roomsCleared, gold: 50 * state.zone * roomsCleared, materials: {} };
-  for (let i = 0; i < roomsCleared * 2; i++) {
-    const id = materialId(FAMILIES[Math.floor(rng() * FAMILIES.length)], tier);
-    reward.materials[id] = (reward.materials[id] ?? 0) + 1;
+export type ChestTier = 'madeira' | 'ferro' | 'ouro';
+
+export interface BunkerRewards {
+  gold: number;
+  materials: Record<string, number>;
+  items: Item[];
+  chest: ChestTier;
+}
+
+export interface BunkerResult {
+  typeId: BunkerTypeId;
+  seed: number;
+  zone: number;
+  roomsCleared: number;
+  /** Segundos de luta (para a reprodução visual). */
+  duration: number;
+  rewards: BunkerRewards;
+}
+
+export function isUnlocked(state: GameState, type: BunkerType) {
+  return state.zone >= type.unlockZone;
+}
+
+/** Cria a luta do Bunker. Mesmo seed → mesma luta (usado no cálculo e na reprodução). */
+export function createBunkerBattle(state: GameState, seed: number, zone: number) {
+  return new Battle({
+    team: teamWithLevels(state),
+    zone,
+    wave: ROOM_WAVES[0],
+    script: ROOM_WAVES.slice(1),
+    noRevive: true,
+    rng: createRng(seed),
+  });
+}
+
+export function chestFor(rooms: number): ChestTier {
+  return rooms >= TOTAL_ROOMS ? 'ouro' : rooms >= 3 ? 'ferro' : 'madeira';
+}
+
+export function rollBunkerRewards(type: BunkerType, zone: number, rooms: number, rng: Rng): BunkerRewards {
+  const full = rooms >= TOTAL_ROOMS;
+  const tier = Math.min(4, tierForZone(zone) + (full ? 1 : 0)) as Tier;
+  const materials: Record<string, number> = {};
+  const count = rooms * 2 + (full ? 4 : 0);
+  for (let i = 0; i < count; i++) {
+    const fam = rng() < 0.7 ? type.families[Math.floor(rng() * type.families.length)] : FAMILIES[Math.floor(rng() * FAMILIES.length)];
+    const id = materialId(fam, tier);
+    materials[id] = (materials[id] ?? 0) + 1;
   }
 
-  state.gold += reward.gold;
-  for (const [id, n] of Object.entries(reward.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
-  return reward;
+  // Itens: o baú usa a mesma síntese, com reforço de raridade (não mexe no pity do jogador).
+  const items: Item[] = [];
+  const itemCount = full ? 2 : rooms >= 3 ? 1 : 0;
+  const base = Array(5).fill(materialId(type.families[0], tier));
+  const boosters = Array(full ? 2 : 1).fill(materialId('essencia', tier));
+  for (let i = 0; i < itemCount; i++) items.push(synthesize(type.slot, base, boosters, 0, rng).item);
+
+  return { gold: 60 * zone * Math.max(1, rooms), materials, items, chest: chestFor(rooms) };
+}
+
+/** Calcula o Bunker inteiro de uma vez (o servidor fará exatamente isto). */
+export function simulateBunker(state: GameState, typeId: BunkerTypeId, seed: number): BunkerResult {
+  const zone = state.zone + BUNKER_ZONE_OFFSET;
+  const battle = createBunkerBattle(state, seed, zone);
+  while (!battle.finished && battle.elapsed < MAX_SECONDS) battle.tick(1);
+  battle.drainEvents();
+  const roomsCleared = battle.outcome === 'cleared' ? TOTAL_ROOMS : battle.room - 1;
+  const rewards = rollBunkerRewards(bunkerType(typeId), zone, roomsCleared, createRng(seed ^ 0x5bd1e995));
+  return { typeId, seed, zone, roomsCleared, duration: battle.elapsed, rewards };
+}
+
+/** Gasta a entrada (grátis do dia primeiro, senão uma Chave), calcula e entrega os prêmios. */
+export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng): BunkerResult {
+  const type = bunkerType(typeId);
+  if (!isUnlocked(state, type)) throw new Error(`Desbloqueia na zona ${type.unlockZone}`);
+  if (!canEnterBunker(state)) throw new Error('Sem entradas no Bunker hoje');
+
+  if (state.lastBunkerDay === todayKey()) state.bunkerKeys -= 1;
+  else state.lastBunkerDay = todayKey();
+
+  const result = simulateBunker(state, typeId, Math.floor(rng() * 2 ** 31));
+  const r = result.rewards;
+  state.gold += r.gold;
+  for (const [id, n] of Object.entries(r.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
+  state.items.push(...r.items);
+  return result;
 }

@@ -8,7 +8,8 @@ export const BALANCE = {
   professionBonus: 0.5, // +50% de peso para a família da profissão
   goldPerKill: 3,
 
-  bunkerKey: { common: 0.0005, boss: 0.005, anomalous: 0.02, maxStored: 3 },
+  // Meta: ~1 chave por semana (2h ativo + 8h offline por dia). Ver scripts/simulate-keys.ts
+  bunkerKey: { common: 0.000004, boss: 0.00008, anomalous: 0.0002, maxStored: 3 },
   bunkerFreePerDay: 1,
 
   offlineMaxHours: 8,

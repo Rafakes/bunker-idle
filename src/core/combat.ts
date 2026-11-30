@@ -78,6 +78,10 @@ export interface BattleOptions {
   zone: number;
   wave: number;
   rng: Rng;
+  /** Modo Bunker: ondas das salas seguintes (a 1ª é `wave`). Avança sozinho, sem pausa. */
+  script?: number[];
+  /** Modo Bunker: sem reviver — se a equipe cair, acabou. */
+  noRevive?: boolean;
 }
 
 export function heroStats(def: HeroDef, level: number, bonus: ItemStats = {}) {
@@ -107,11 +111,22 @@ export class Battle {
   turretFor = 0;
   turretTimer = 0;
   reviveIn = 0;
+  /** Bunker: sala atual (1…), se terminou e como. */
+  room = 1;
+  finished = false;
+  outcome: 'cleared' | 'wiped' | null = null;
+  /** Tempo simulado em segundos. */
+  elapsed = 0;
+  private script?: number[];
+  private noRevive: boolean;
+  private accMs = 0;
   private nextId = 1;
   private rng: Rng;
 
   constructor(opts: BattleOptions) {
     this.rng = opts.rng;
+    this.script = opts.script ? [...opts.script] : undefined;
+    this.noRevive = !!opts.noRevive;
     this.zone = opts.zone;
     this.wave = opts.wave;
     this.heroes = opts.team.map(({ def, level, bonus }) => {
@@ -170,13 +185,18 @@ export class Battle {
     return e;
   }
 
-  /** Avança a simulação dt segundos (passos fixos de 0.1s para ser determinístico). */
+  /**
+   * Avança a simulação. Usa sempre passos fixos de 100 ms (o resto fica guardado),
+   * por isso o mesmo seed dá exatamente o mesmo resultado, seja qual for o FPS.
+   * É isto que permite calcular o Bunker de uma vez e depois "reproduzir" a luta.
+   */
   tick(dt: number) {
-    const STEP = 0.1;
-    let left = Math.min(dt, 1);
-    while (left > 1e-9) {
-      this.step(Math.min(STEP, left));
-      left -= STEP;
+    this.accMs += Math.round(Math.min(dt, 1) * 1000);
+    while (this.accMs >= 100) {
+      this.accMs -= 100;
+      if (this.finished) continue;
+      this.step(0.1);
+      this.elapsed += 0.1;
     }
   }
 
@@ -204,11 +224,27 @@ export class Battle {
       const wasBoss = this.isBossWave;
       this.zombies = [];
       this.events.push({ type: 'waveCleared', wasBoss });
+      if (this.script) {
+        const next = this.script.shift();
+        if (next === undefined) {
+          this.finished = true;
+          this.outcome = 'cleared';
+        } else {
+          this.room++;
+          this.wave = next;
+          this.spawnWave();
+        }
+      }
     } else if (this.aliveHeroes().length === 0) {
       const wasBoss = this.isBossWave;
       this.events.push({ type: 'teamWiped', wasBoss });
       this.zombies = [];
-      this.reviveIn = C.reviveSeconds;
+      if (this.noRevive) {
+        this.finished = true;
+        this.outcome = 'wiped';
+      } else {
+        this.reviveIn = C.reviveSeconds;
+      }
     }
   }
 

@@ -11,6 +11,7 @@ npm install
 npm run dev      # abre em http://localhost:5173 (e na rede local, para testar no celular)
 npm test         # testes da lógica do jogo
 npm run build    # build de produção em dist/
+npx tsx scripts/simulate-keys.ts   # quantas Chaves de Bunker caem por semana
 ```
 
 ## Estrutura
@@ -28,4 +29,4 @@ docs/      → plano do jogo
 Tudo o que dá recompensa fica em `src/core/` como funções puras com RNG com seed, para depois rodar **no servidor** (Fase 4). O navegador só mostra.
 
 ## Estado
-Fase 0 — Fundação ✅ · Ver o progresso nos [Milestones](../../milestones) e [Issues](../../issues).
+Fases 0–3 ✅ (fundação, combate, crafting, bunkers) · Ver o progresso nos [Milestones](../../milestones) e [Issues](../../issues).

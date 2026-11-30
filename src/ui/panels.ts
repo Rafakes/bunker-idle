@@ -2,11 +2,11 @@ import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
 import { FAMILIES, MATERIALS, materialById } from '../data/materials';
 import type { ItemSlot, Rarity } from '../data/types';
-import { runBunker } from '../core/bunker';
+import { BUNKER_TYPES, BUNKER_ZONE_OFFSET, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
 import { heroStats } from '../core/combat';
 import { autoEquip, dismantle, equip, equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL, unequip } from '../core/items';
 import type { Rng } from '../core/rng';
-import { canEnterBunker, heroDef, todayKey, toggleTeamMember, trainCost, trainHero, TEAM_SIZE, type GameState } from '../core/state';
+import { heroDef, todayKey, toggleTeamMember, trainCost, trainHero, TEAM_SIZE, type GameState } from '../core/state';
 import { MAX_OPTIONAL, rarityChances, refine, refineCost, REFINE_INPUT, previewStats, synthesize } from '../core/synthesis';
 import { CLASS_LABEL, closeModal, ELEMENT_ICON, FAMILY_LABEL, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
 
@@ -18,6 +18,9 @@ export interface PanelCtx {
   rerender: () => void;
   /** Recria o combate (mudou equipe, nível ou itens). */
   rebuildBattle: () => void;
+  /** Entra num Bunker (gasta entrada, mostra a luta e depois o baú). */
+  startBunker: (id: BunkerTypeId) => void;
+  bunkerRunning: () => boolean;
 }
 
 export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
@@ -309,18 +312,29 @@ function renderSynth(el: HTMLElement, { state, rng, rerender }: PanelCtx) {
 
 // ───────────────────────── Bunker ─────────────────────────
 
-function renderBunker(el: HTMLElement, { state, rng, rerender }: PanelCtx) {
+function renderBunker(el: HTMLElement, { state, startBunker, bunkerRunning }: PanelCtx) {
   const free = state.lastBunkerDay !== todayKey();
+  const running = bunkerRunning();
+  const entry = free ? 'Grátis' : state.bunkerKeys > 0 ? '🗝️ 1' : null;
   el.innerHTML = `
-    <p>Entrada grátis hoje: <b>${free ? 'disponível' : 'usada'}</b> · Chaves: <b>${state.bunkerKeys}</b></p>
-    <button id="enter-bunker" class="gold wide" ${canEnterBunker(state) ? '' : 'disabled'}>Entrar no Bunker</button>
-    <div id="bunker-result"></div>`;
-  el.querySelector('#enter-bunker')?.addEventListener('click', () => {
-    const r = runBunker(state, rng);
-    rerender();
-    const mats = Object.entries(r.materials).map(([id, n]) => `${materialById(id)?.name} ×${n}`).join(', ');
-    el.querySelector('#bunker-result')!.innerHTML = `<p>Salas: ${r.roomsCleared}/6 · 🪙 ${fmt(r.gold)}<br>${mats}</p>`;
-  });
+    <p>Entrada grátis hoje: <b>${free ? '✅ disponível' : 'usada'}</b> · Chaves: <b>🗝️ ${state.bunkerKeys}/${BALANCE.bunkerKey.maxStored}</b></p>
+    <p class="muted">${TOTAL_ROOMS - 1} salas + chefe · inimigos da zona ${state.zone + BUNKER_ZONE_OFFSET} · a vida não recupera entre salas. Quanto mais longe, melhor o baú.</p>
+    <div class="cards">${BUNKER_TYPES.map((t) => {
+      const open = isUnlocked(state, t);
+      return `<div class="card bunker ${open ? '' : 'locked'}">
+        <b>${t.icon} ${t.name}</b>
+        <small>${t.focus}</small>
+        ${
+          open
+            ? `<button class="gold" data-bunker="${t.id}" ${entry && !running ? '' : 'disabled'}>${running ? 'Em curso…' : entry ? `Entrar · ${entry}` : 'Sem entradas'}</button>`
+            : `<button disabled>🔒 Zona ${t.unlockZone}</button>`
+        }
+      </div>`;
+    }).join('')}</div>
+    ${!entry ? '<p class="muted">Nova entrada grátis à meia-noite (horário de Brasília). Chaves de Bunker caem raramente dos zumbis.</p>' : ''}`;
+  el.querySelectorAll<HTMLButtonElement>('[data-bunker]').forEach((b) =>
+    b.addEventListener('click', () => startBunker(b.dataset.bunker as BunkerTypeId)),
+  );
 }
 
 // ───────────────────────── Offline ─────────────────────────

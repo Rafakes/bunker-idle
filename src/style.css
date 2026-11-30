@@ -72,3 +72,20 @@ h3 { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; ga
 .cards.scroll { max-height: 55vh; overflow-y: auto; }
 .modal-box h2 { font-size: 16px; }
 .modal-box > button { width: 100%; margin-top: 12px; }
+
+#skip-btn { position: absolute; right: 8px; top: 34px; font-size: 13px; padding: 8px 12px; }
+.card.bunker button { margin-top: 6px; text-transform: none; }
+.card.bunker.locked { opacity: 0.5; }
+.chest { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 18px; margin: 10px 0; text-transform: none; border-width: 3px; }
+.chest-icon { font-size: 64px; line-height: 1; transition: transform 0.3s; }
+.chest-label { font-size: 16px; }
+.chest-madeira { border-color: #a0703c; box-shadow: 0 0 18px #a0703c55; }
+.chest-ferro { border-color: #9aa3b5; box-shadow: 0 0 22px #9aa3b577; }
+.chest-ouro { border-color: var(--gold); box-shadow: 0 0 30px #f5b82e99; }
+.chest.opening .chest-icon { animation: shake 0.7s; }
+.chest.opened { padding: 8px; }
+.chest.opened .chest-icon { transform: scale(0.6); }
+.chest.opened small { display: none; }
+@keyframes shake { 0%,100% { transform: rotate(0); } 20% { transform: rotate(-14deg) scale(1.1); } 40% { transform: rotate(12deg) scale(1.15); } 60% { transform: rotate(-10deg) scale(1.2); } 80% { transform: rotate(8deg) scale(1.25); } }
+.reveal { opacity: 0; animation: pop 0.35s forwards; }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.95); } to { opacity: 1; transform: none; } }

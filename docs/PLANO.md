@@ -124,13 +124,15 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 ## 7. Bunkers (masmorras)
 
 - **1 entrada grátis por dia** (reset às 00:00, horário de Brasília).
-- Bunker = 5 salas automáticas + chefe. Dura ~1–2 min (pode-se ver ou pular).
+- Bunker = 5 salas automáticas + chefe, com inimigos **3 zonas acima** da atual. A vida **não** recupera entre salas. Dura ~20 s–1 min (pode ver ou pular).
+- O resultado é calculado de uma vez (seed determinístico) e a luta mostrada é a reprodução exata — o servidor poderá validar.
 - Recompensa: **baú do Bunker** com itens, materiais de tier alto, fragmentos de herói e ouro. Qualidade depende de quão longe a equipe chega.
-- Tipos de Bunker (desbloqueiam com progresso): Militar (armas), Hospital (cura/químicos), Laboratório (essências), Central Elétrica (eletrônica).
+- Tipos de Bunker: **Militar** (zona 1, armas/metal), **Hospital** (zona 5, armaduras/químicos), **Laboratório** (zona 10, acessórios/essência), **Central Elétrica** (zona 15, ferramentas/eletrônica).
+- Baú: Madeira (0–2 salas), Ferro (3–5, +1 item), Ouro (chefe vencido, +2 itens e materiais de tier acima).
 
 ### Chave de Bunker (item super raro)
 - Dá **1 entrada extra** no Bunker.
-- Drop: **~0,05% por zumbi comum**, **~0,5% por chefe**, **~2% por Anômalo** (a balancear para ~1 chave por semana de jogo ativo).
+- Drop: **0,0004% por zumbi comum**, **0,008% por chefe**, **0,02% por Anômalo** → **~1 chave por semana** (2h ativo + 8h offline por dia). Medido com `scripts/simulate-keys.ts`.
 - Máximo de 3 chaves guardadas.
 
 ---
