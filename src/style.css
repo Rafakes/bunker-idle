@@ -94,3 +94,7 @@ h3 { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; ga
 .hero-head div { display: flex; flex-direction: column; min-width: 0; }
 .portrait { image-rendering: pixelated; background: #0005; border-radius: 4px; flex: 0 0 auto; }
 #game canvas { image-rendering: pixelated; }
+
+#install-btn { padding: 4px 8px; font-size: 12px; text-transform: none; background: var(--gold); color: #1c1a26; border-color: var(--gold); }
+#install-btn[hidden] { display: none; }
+body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; user-select: none; }

@@ -4,6 +4,7 @@ import { BattleScene } from './game/BattleScene';
 import { teamPower, type Battle } from './core/combat';
 import { bunkerType, createBunkerBattle, enterBunker, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
 import { showChest } from './ui/chest';
+import { setupPwa } from './ui/pwa';
 import { createRng } from './core/rng';
 import {
   challengeBoss, createBattle, load, offlineProgress, onKill, onTeamWiped, onWaveCleared, save, teamWithLevels,
@@ -166,3 +167,4 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) save(state);
 });
 rerender();
+setupPwa();
