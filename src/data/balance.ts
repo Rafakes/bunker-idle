@@ -1,0 +1,26 @@
+import type { Rarity } from './types';
+
+/** Todas as constantes de balanceamento num só lugar. */
+export const BALANCE = {
+  wavesPerZone: 10,
+  zombieHpGrowth: 1.18, // por zona
+  baseMaterialDropChance: 0.35, // por zumbi
+  professionBonus: 0.5, // +50% de peso para a família da profissão
+  goldPerKill: 3,
+
+  bunkerKey: { common: 0.0005, boss: 0.005, anomalous: 0.02, maxStored: 3 },
+  bunkerFreePerDay: 1,
+
+  offlineMaxHours: 8,
+
+  synth: {
+    rarityWeights: { comum: 60, incomum: 25, raro: 11, epico: 3.5, lendario: 0.5 } as Record<Rarity, number>,
+    pityEpicAfter: 50,
+    materialsRequired: 5,
+  },
+
+  market: { feePercent: 10 },
+} as const;
+
+export const RARITY_ORDER: Rarity[] = ['comum', 'incomum', 'raro', 'epico', 'lendario'];
+export const RARITY_MULT: Record<Rarity, number> = { comum: 1, incomum: 1.3, raro: 1.7, epico: 2.3, lendario: 3.2 };

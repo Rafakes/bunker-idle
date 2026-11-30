@@ -1,0 +1,214 @@
+# Bunker Idle — Plano do Jogo (GDD v0.1)
+
+> Nome provisório. Jogo idle de sobrevivência para navegador, pensado primeiro para celular (retrato) e funcionando bem no PC.
+
+---
+
+## 1. Resumo em 30 segundos
+
+- Uma equipe de **5 heróis** luta sozinha contra ondas de **zumbis mágicos**, mesmo com o jogo fechado (progresso offline).
+- Cada herói tem uma **classe** (como luta) e uma **profissão** (o que encontra nos zumbis).
+- Os **materiais** que caem são usados na **Síntese**: você combina materiais e sai um **item aleatório**.
+- **Bunkers** são masmorras: **1 entrada grátis por dia**. A **Chave de Bunker** (drop super raro) dá entradas extra.
+- **Créditos** são a moeda premium e a moeda do **mercado entre jogadores**. Só são obtidos comprando ou no **Passe Iniciante (R$ 10)**.
+
+---
+
+## 2. Loop principal
+
+```
+Heróis lutam (auto) → zumbis caem → ouro + XP + materiais
+        ↑                                   ↓
+   equipar itens  ←  Síntese (aleatória)  ←  materiais
+        ↓
+ avançar de zona  →  chefe da zona  →  nova zona (zumbis mais fortes)
+
+ 1x por dia (ou com Chave): Bunker → baú de prêmios
+ A qualquer momento: Mercado → vender/comprar itens por Créditos
+```
+
+**Sessão típica no celular (2–5 min):** abrir → coletar ganhos offline → abrir baús → sintetizar → trocar equipamento → entrar no Bunker do dia → fechar.
+
+---
+
+## 3. Combate idle
+
+- Combate automático em tempo real, com batalhas visíveis (como na referência *Valor Idle*).
+- **Zonas** com 10 ondas + 1 chefe. Derrotar o chefe desbloqueia a próxima zona.
+- Se a equipe não aguenta o chefe, fica farmando a última onda (é a "parede" que obriga a melhorar).
+- **Progresso offline:** calculado pelo servidor a partir do tempo fora (máx. 8h no início, aumenta com melhorias). Simulação simplificada: `kills/s × tempo × tabela de drops`.
+- **Poder (⚡):** número único que resume a força da equipe, para o jogador comparar rápido.
+
+### Zumbis mágicos (5 elementos)
+
+| Elemento | Zumbi | Magia | Fraco contra |
+|---|---|---|---|
+| 🔥 Fogo | Carbonizado | Explode ao morrer (dano em área) | Gelo |
+| ❄️ Gelo | Gélido | Diminui o ataque dos heróis | Fogo |
+| ☣️ Tóxico | Pútrido | Veneno contínuo | Eletricidade |
+| ⚡ Elétrico | Faísca | Atordoa um herói | Tóxico |
+| 🌑 Sombra | Sombrio | Fica invisível / esquiva | Luz (Médico) |
+
+- Cada zona tem 1–2 elementos dominantes → incentiva trocar a equipe.
+- **Chefes** têm 2 magias e uma mecânica (ex.: escudo que só cai com dano do elemento certo).
+- Variantes: comum, **Mutante** (mais forte, drop melhor), **Anômalo** (raro, brilho, drop garantido de Essência).
+
+---
+
+## 4. Heróis
+
+Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
+
+### Classes (como luta)
+
+| Classe | Papel | Habilidade especial (exemplo) |
+|---|---|---|
+| Guarda | Tanque | *Barricada:* puxa a atenção e reduz dano à equipe |
+| Atirador | Dano a 1 alvo | *Tiro na Cabeça:* crítico garantido a cada 5 ataques |
+| Incendiário | Dano em área | *Coquetel:* área de fogo no chão |
+| Médico | Cura | *Kit de Trauma:* cura o herói mais ferido; dano de Luz |
+| Engenheiro | Invocador | *Torreta:* coloca uma torreta durante 10 s |
+| Batedor | Velocidade / esquiva | *Emboscada:* ataca primeiro e marca o alvo (+dano recebido) |
+
+### Profissões (o que encontra — influencia drops)
+
+| Profissão | Bônus de drop | Material principal |
+|---|---|---|
+| Mecânico | +% Sucata e Peças | Metal |
+| Costureiro | +% Tecido e Couro | Tecido |
+| Farmacêutico | +% Químicos e Ervas | Químicos |
+| Eletricista | +% Fios e Circuitos | Eletrônica |
+| Ocultista | +% Essência Mágica (dos zumbis) | Essência |
+| Saqueador | +% Ouro e +sorte em baús | Ouro |
+
+- O bônus da profissão **cresce com o nível do herói** e com a **Ferramenta** equipada.
+- Ter profissões diferentes na equipe = drops variados. Repetir profissões = foco num material (escolha estratégica).
+- **Raridades:** Comum → Raro → Épico → Lendário. Raridade aumenta atributos base e desbloqueia uma 2ª passiva.
+- Heróis obtêm-se por progressão (zonas, Bunkers, eventos) e por **fragmentos** que caem no jogo.
+
+---
+
+## 5. Materiais
+
+| Tier | Metal | Tecido | Químicos | Eletrônica | Essência |
+|---|---|---|---|---|---|
+| T1 | Sucata | Trapos | Álcool | Fios | Resíduo Mágico |
+| T2 | Peças | Couro | Ervas Mutantes | Circuitos | Essência Fraca |
+| T3 | Liga Leve | Kevlar | Soro | Baterias | Essência Pura |
+| T4 | Titânio | Nanofibra | Antídoto Raro | Núcleo de Energia | Cristal Mutante |
+
+- Zonas mais avançadas → tiers mais altos.
+- **Elemento do zumbi** também marca o material (ex.: Essência *de Fogo*), usado para dar elemento ao item sintetizado.
+- 3 materiais de um tier podem ser **refinados** em 1 do tier seguinte (sumidouro de materiais).
+
+---
+
+## 6. Síntese (crafting aleatório)
+
+1. O jogador escolhe uma **receita base** (slot): Arma, Armadura, Acessório ou Ferramenta.
+2. Coloca os materiais exigidos + até **2 materiais opcionais**.
+3. Sai um **item aleatório** daquele slot.
+
+**O que os materiais influenciam:**
+- **Tier** dos materiais → nível/força do item.
+- **Tipo** do material → atributo principal (Metal = defesa, Químicos = cura, Eletrônica = velocidade…).
+- **Essência elemental** → elemento do item.
+- **Opcionais** → aumentam a chance de raridade alta.
+
+**Raridade do item:** Comum 60% · Incomum 25% · Raro 11% · Épico 3,5% · Lendário 0,5% (valores iniciais, a balancear).
+
+**Proteção (pity):** a cada 50 sínteses sem Épico, a próxima é Épico garantido. As probabilidades ficam **sempre visíveis** no tela.
+
+---
+
+## 7. Bunkers (masmorras)
+
+- **1 entrada grátis por dia** (reset às 00:00, horário de Brasília).
+- Bunker = 5 salas automáticas + chefe. Dura ~1–2 min (pode-se ver ou pular).
+- Recompensa: **baú do Bunker** com itens, materiais de tier alto, fragmentos de herói e ouro. Qualidade depende de quão longe a equipe chega.
+- Tipos de Bunker (desbloqueiam com progresso): Militar (armas), Hospital (cura/químicos), Laboratório (essências), Central Elétrica (eletrônica).
+
+### Chave de Bunker (item super raro)
+- Dá **1 entrada extra** no Bunker.
+- Drop: **~0,05% por zumbi comum**, **~0,5% por chefe**, **~2% por Anômalo** (a balancear para ~1 chave por semana de jogo ativo).
+- Máximo de 3 chaves guardadas.
+
+---
+
+## 8. Economia e monetização
+
+### Moedas
+| Moeda | Como se ganha | Para quê |
+|---|---|---|
+| **Ouro** | Jogando | Subir nível de heróis, refinar, taxas de síntese |
+| **Créditos (CR)** | **Só** comprando ou Passe Iniciante | Mercado entre jogadores, cosméticos |
+
+### Passe Iniciante — R$ 10 (compra única)
+- Créditos iniciais (ex.: 300 CR).
+- 1 herói Raro exclusivo (cosmético diferente, sem ser mais forte que os outros Raros).
+- +1 hora de limite offline, moldura de perfil.
+
+### Pacotes de Créditos
+- Ex.: R$ 5 / 10 / 25 / 50, pagos com **Pix** e cartão (Mercado Pago ou Stripe).
+
+### Mercado entre jogadores
+- Jogadores vendem **itens com atributos visíveis** por Créditos. O comprador vê exatamente o que compra.
+- **Taxa de 10%** em cada venda (os Créditos da taxa são destruídos → controla inflação).
+- Preço mínimo e máximo por raridade (evita lavagem/transferências disfarçadas).
+- **Créditos nunca se convertem de volta em dinheiro real.** (Se fossem convertíveis, o jogo passa a ser tratado como serviço financeiro/apostas.)
+
+### ⚠️ Cuidados legais no Brasil (ECA Digital — Lei 15.211/2025)
+Não sou advogado; vale validar com um. O ECA Digital proíbe **caixas de recompensa (loot boxes)** — itens aleatórios obtidos com pagamento — em jogos acessíveis a menores de 18, e restringe **chat** para menores. Para o jogo ficar do lado seguro:
+
+- **Nada aleatório compra-se com Créditos.** Baús, Síntese e Bunker usam só coisas ganhas jogando.
+- **Chaves de Bunker, materiais e baús fechados ficam vinculados à conta** (não vão ao mercado). Se fossem vendáveis por Créditos, seria possível pagar por prêmios aleatórios.
+- O mercado só vende **itens já prontos e visíveis**.
+- Chat global: só para contas com idade verificada, ou não ter chat no lançamento.
+- Alternativa: jogo **18+** com verificação de idade real (a lei não aceita só autodeclaração).
+
+---
+
+## 9. Tecnologia
+
+| Parte | Escolha | Porquê |
+|---|---|---|
+| Front-end | **Vite + TypeScript** | Rápido, leve, fácil de publicar |
+| Cena de batalha | **Phaser 3** | Motor 2D web, ótimo para pixel art e celular |
+| Interface (menus) | HTML/CSS por cima do canvas | Texto nítido, acessível, fácil de fazer responsivo |
+| PWA | Manifest + Service Worker | "Instalar" no celular, ícone no tela |
+| Back-end | **Supabase** (Postgres + Auth + Edge Functions) | Contas, base de dados e lógica no servidor sem gerir servidores |
+| Pagamentos | Mercado Pago ou Stripe (Pix + cartão) via webhook | Pix é essencial no Brasil |
+| Hospedagem | Vercel (front) + Supabase (back) | Grátis no início |
+
+### Regra de ouro: **o servidor manda**
+Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no servidor**: drops, síntese, bunker, progresso offline e mercado. O navegador só mostra a animação. Sem isto, haverá trapaça no 1º dia.
+
+---
+
+## 10. Roadmap
+
+| Fase | Objetivo | Entregáveis |
+|---|---|---|
+| **0 — Fundação** (1 semana) | Projeto rodando | Repo, Vite+Phaser, layout mobile, dados base |
+| **1 — Protótipo jogável** (2–3 sem) | Loop idle offline (local) | Combate auto, 5 heróis, zonas, drops, save local |
+| **2 — Crafting** (2 sem) | Síntese e equipamento | Inventário, refinar, síntese com pity, equipar |
+| **3 — Bunkers** (1–2 sem) | Masmorra diária | Bunker diário, chave, baús |
+| **4 — Servidor** (3 sem) | Contas e anti-trapaça | Supabase, login, toda a lógica de recompensa no servidor, progresso offline |
+| **5 — Monetização** (2–3 sem) | Créditos e mercado | Pix/cartão, Passe Iniciante, mercado com taxa, verificação de idade |
+| **6 — Beta** (contínuo) | Polimento | Arte, som, balanceamento, eventos, PWA |
+
+**MVP para testar com amigos = Fases 0–3** (tudo local, sem dinheiro). Só depois entrar em servidor e pagamentos.
+
+---
+
+## 11. Métricas para acompanhar
+- Retenção D1 / D7 / D30
+- Tempo até o 1º chefe e até o 1º Bunker
+- Conversão do Passe Iniciante
+- Volume e preço médio no mercado (inflação de Créditos)
+
+## 12. Perguntas em aberto
+- Nome final do jogo.
+- Tema visual: pixel art como a referência?
+- Lançar 18+ ou com regras para menores?
+- Haverá gacha de heróis? (Se sim, só com moeda ganha jogando — ver secção 8.)
