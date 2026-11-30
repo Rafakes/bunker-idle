@@ -58,7 +58,8 @@ export interface ZombieUnit {
 }
 
 export type BattleEvent =
-  | { type: 'damage'; target: 'hero' | 'zombie'; index: number; amount: number; crit?: boolean }
+  /** from: índice do herói (alvo zumbi) ou id do zumbi (alvo herói); turret = veio da torreta */
+  | { type: 'damage'; target: 'hero' | 'zombie'; index: number; amount: number; crit?: boolean; from?: number; turret?: boolean }
   | { type: 'heal'; index: number; amount: number }
   | { type: 'skill'; index: number; name: string }
   | { type: 'magic'; zombieId: number; name: string }
@@ -344,7 +345,7 @@ export class Battle {
     if (this.turretTimer >= 0.5 && eng) {
       this.turretTimer = 0;
       const t = this.frontZombie();
-      if (t) this.hitZombie(t, eng.atk * 0.6, eng);
+      if (t) this.hitZombie(t, eng.atk * 0.6, eng, false, true);
     }
   }
 
@@ -352,7 +353,7 @@ export class Battle {
     return this.aliveZombies()[0];
   }
 
-  private hitZombie(z: ZombieUnit, base: number, from: HeroUnit, crit = false) {
+  private hitZombie(z: ZombieUnit, base: number, from: HeroUnit, crit = false, turret = false) {
     if (!z.alive) return;
     // Sombra: 50% de falhar enquanto invisível, exceto o Médico (luz)
     if (z.invisibleFor > 0 && from.def.heroClass !== 'medico' && this.rng() < 0.5) return;
@@ -361,7 +362,7 @@ export class Battle {
     if (z.markedFor > 0) mult *= 1.25;
     const amount = Math.max(1, Math.round(base * mult));
     z.hp -= amount;
-    this.events.push({ type: 'damage', target: 'zombie', index: this.zombies.indexOf(z), amount, crit });
+    this.events.push({ type: 'damage', target: 'zombie', index: this.zombies.indexOf(z), amount, crit, from: this.heroes.indexOf(from), turret });
     if (z.hp <= 0) this.killZombie(z);
   }
 
@@ -399,7 +400,7 @@ export class Battle {
     const targetIndex = this.zombieTarget();
     if (targetIndex < 0) return;
     const h = this.heroes[targetIndex];
-    this.hurtHero(targetIndex, z.atk, true);
+    this.hurtHero(targetIndex, z.atk, true, z.id);
     if (!h.alive) return;
 
     if (z.magics.includes('gelo')) h.slowedFor = 3;
@@ -419,12 +420,12 @@ export class Battle {
     return this.heroes.findIndex((h) => h.alive);
   }
 
-  private hurtHero(index: number, base: number, show: boolean) {
+  private hurtHero(index: number, base: number, show: boolean, fromZombie?: number) {
     const h = this.heroes[index];
     if (!h.alive) return;
     const amount = base * (this.barricadeFor > 0 ? 0.7 : 1) * (1 - h.armor);
     h.hp -= amount;
-    if (show) this.events.push({ type: 'damage', target: 'hero', index, amount: Math.round(amount) });
+    if (show) this.events.push({ type: 'damage', target: 'hero', index, amount: Math.round(amount), from: fromZombie });
     if (h.hp <= 0) {
       h.hp = 0;
       h.alive = false;

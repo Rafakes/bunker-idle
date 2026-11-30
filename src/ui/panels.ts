@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance';
+import { heroPortrait } from '../art/sprites';
 import { HEROES } from '../data/heroes';
 import { FAMILIES, MATERIALS, materialById } from '../data/materials';
 import type { ItemSlot, Rarity } from '../data/types';
@@ -50,8 +51,11 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
           return `<button class="slot ${item ? `r-${item.rarity}` : 'empty'}" data-hero="${h.id}" data-slot="${slot}" aria-label="${SLOT_LABEL[slot]}">${SLOT_ICON[slot]}</button>`;
         }).join('');
         return `<div class="card r-${h.rarity} ${inTeam ? '' : 'bench'}">
-          <b>${h.name} <small>Nv. ${p.level}</small></b>
-          <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small>
+          <div class="hero-head">
+            <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
+            <div><b>${h.name} <small>Nv. ${p.level}</small></b>
+            <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small></div>
+          </div>
           <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
           <span>⚔️ ${st.atk} · ❤️ ${fmt(st.maxHp)}${st.armor ? ` · 🛡️ ${Math.round(st.armor * 100)}%` : ''}</span>
           <div class="xp"><i style="width:${xpPct}%"></i></div>

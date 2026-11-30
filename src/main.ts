@@ -118,6 +118,7 @@ new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 360, height: 180 },
   scene: new BattleScene({
     getBattle: () => bunker?.battle ?? battle,
+    isBunker: () => !!bunker,
     onEvents: (events) => {
       if (bunker) {
         // Reprodução do Bunker: os prêmios já foram entregues, só acompanha a luta.
