@@ -20,6 +20,23 @@ export const BALANCE = {
   },
 
   market: { feePercent: 10 },
+
+  combat: {
+    zombiesPerWave: 3,
+    zombieAtkGrowth: 1.12, // por zona
+    waveHpGrowth: 0.03, // +3% por onda dentro da zona
+    elementBonus: 1.5,
+    heroLevelGrowth: 0.12, // +12% hp/atk por nível
+    reviveSeconds: 3,
+    boss: { hpMult: 8, atkMult: 2 },
+    anomalousChance: 0.01,
+  },
+
+  xp: {
+    perKill: 2, // × zona
+    toNext: (level: number) => Math.floor(15 * level ** 1.5),
+    trainCost: (level: number) => Math.floor(40 * level ** 1.6),
+  },
 } as const;
 
 export const RARITY_ORDER: Rarity[] = ['comum', 'incomum', 'raro', 'epico', 'lendario'];

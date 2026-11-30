@@ -1,17 +1,26 @@
 import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
 import type { HeroDef, Item } from '../data/types';
+import { Battle } from './combat';
 import { rollKill, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
 
+export interface HeroProgress {
+  level: number;
+  xp: number;
+}
+
 export interface GameState {
-  version: 1;
+  version: 2;
   gold: number;
   credits: number; // só via compra — no protótipo fica sempre 0
   bunkerKeys: number;
   zone: number;
   wave: number;
+  /** Perdeu para o chefe: fica a farmar a onda 9 até o jogador desafiar de novo. */
+  farmMode: boolean;
   teamIds: string[];
+  heroes: Record<string, HeroProgress>;
   materials: Record<string, number>;
   items: Item[];
   pity: number;
@@ -21,16 +30,19 @@ export interface GameState {
 }
 
 const SAVE_KEY = 'bunker-idle-save';
+export const TEAM_SIZE = 5;
 
 export function newGame(): GameState {
   return {
-    version: 1,
+    version: 2,
     gold: 0,
     credits: 0,
     bunkerKeys: 0,
     zone: 1,
     wave: 1,
-    teamIds: HEROES.slice(0, 5).map((h) => h.id),
+    farmMode: false,
+    teamIds: HEROES.slice(0, TEAM_SIZE).map((h) => h.id),
+    heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0 }])),
     materials: {},
     items: [],
     pity: 0,
@@ -40,16 +52,23 @@ export function newGame(): GameState {
   };
 }
 
-export function team(state: GameState): HeroDef[] {
-  return state.teamIds.map((id) => HEROES.find((h) => h.id === id)!).filter(Boolean);
+export function heroDef(id: string): HeroDef | undefined {
+  return HEROES.find((h) => h.id === id);
 }
 
-/** Abates por segundo (modelo simplificado, serve também para o offline). */
-export function killsPerSecond(state: GameState): number {
-  const dps = team(state).reduce((s, h) => s + h.baseAtk, 0);
-  const zombieHp = 55 * BALANCE.zombieHpGrowth ** (state.zone - 1);
-  return dps / zombieHp;
+export function team(state: GameState): HeroDef[] {
+  return state.teamIds.map(heroDef).filter((h): h is HeroDef => !!h);
 }
+
+export function teamWithLevels(state: GameState) {
+  return team(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1 }));
+}
+
+export function createBattle(state: GameState, rng: Rng) {
+  return new Battle({ team: teamWithLevels(state), zone: state.zone, wave: state.wave, rng });
+}
+
+// ───────── Recompensas e progressão ─────────
 
 export function applyLoot(state: GameState, loot: KillLoot) {
   state.gold += loot.gold;
@@ -57,35 +76,144 @@ export function applyLoot(state: GameState, loot: KillLoot) {
   if (loot.bunkerKey) state.bunkerKeys = Math.min(BALANCE.bunkerKey.maxStored, state.bunkerKeys + 1);
 }
 
-/** Processa N abates, avançando ondas/zona. Retorna o loot somado. */
-export function processKills(state: GameState, kills: number, rng: Rng): KillLoot {
-  const total: KillLoot = { gold: 0, materials: {}, bunkerKey: false };
-  for (let i = 0; i < kills; i++) {
-    const isBoss = state.wave === BALANCE.wavesPerZone;
-    const kind: KillKind = isBoss ? 'boss' : rng() < 0.01 ? 'anomalous' : 'common';
-    const loot = rollKill(team(state), state.zone, kind, rng);
-    applyLoot(state, loot);
-    total.gold += loot.gold;
-    for (const [id, n] of Object.entries(loot.materials)) total.materials[id] = (total.materials[id] ?? 0) + n;
-    total.bunkerKey ||= loot.bunkerKey;
-
-    state.wave += 1;
-    if (state.wave > BALANCE.wavesPerZone) {
-      state.wave = 1;
-      state.zone += 1;
+/** Dá XP a todos os heróis da equipe. Retorna os ids que subiram de nível. */
+export function grantXp(state: GameState, amount: number): string[] {
+  const leveled: string[] = [];
+  for (const id of state.teamIds) {
+    const p = (state.heroes[id] ??= { level: 1, xp: 0 });
+    p.xp += amount;
+    while (p.xp >= BALANCE.xp.toNext(p.level)) {
+      p.xp -= BALANCE.xp.toNext(p.level);
+      p.level++;
+      if (!leveled.includes(id)) leveled.push(id);
     }
   }
-  return total;
+  return leveled;
 }
 
-export function offlineProgress(state: GameState, now = Date.now()) {
-  const seconds = Math.min((now - state.lastSeen) / 1000, BALANCE.offlineMaxHours * 3600);
-  const kills = Math.floor(seconds * killsPerSecond(state));
-  const rng = createRng(state.seed ^ now);
-  const loot = kills > 0 ? processKills(state, kills, rng) : null;
-  state.lastSeen = now;
-  return { seconds, kills, loot };
+export function onKill(state: GameState, kind: KillKind, rng: Rng) {
+  const loot = rollKill(team(state), state.zone, kind, rng);
+  applyLoot(state, loot);
+  const mult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
+  const leveled = grantXp(state, BALANCE.xp.perKill * state.zone * mult);
+  return { loot, leveled };
 }
+
+export function onWaveCleared(state: GameState, wasBoss: boolean) {
+  if (wasBoss) {
+    state.zone++;
+    state.wave = 1;
+    state.farmMode = false;
+  } else if (state.farmMode && state.wave >= BALANCE.wavesPerZone - 1) {
+    state.wave = BALANCE.wavesPerZone - 1; // continua a farmar antes do chefe
+  } else {
+    state.wave++;
+  }
+}
+
+export function onTeamWiped(state: GameState, wasBoss: boolean) {
+  if (wasBoss) {
+    state.farmMode = true;
+    state.wave = BALANCE.wavesPerZone - 1;
+  } else {
+    state.wave = Math.max(1, state.wave - 1);
+  }
+}
+
+export function challengeBoss(state: GameState) {
+  state.farmMode = false;
+  state.wave = BALANCE.wavesPerZone;
+}
+
+export function trainCost(state: GameState, id: string) {
+  return BALANCE.xp.trainCost(state.heroes[id]?.level ?? 1);
+}
+
+export function trainHero(state: GameState, id: string): boolean {
+  const cost = trainCost(state, id);
+  if (state.gold < cost) return false;
+  state.gold -= cost;
+  state.heroes[id].level++;
+  state.heroes[id].xp = 0;
+  return true;
+}
+
+export function toggleTeamMember(state: GameState, id: string): boolean {
+  if (state.teamIds.includes(id)) {
+    if (state.teamIds.length <= 1) return false;
+    state.teamIds = state.teamIds.filter((x) => x !== id);
+  } else {
+    if (state.teamIds.length >= TEAM_SIZE) return false;
+    state.teamIds.push(id);
+  }
+  return true;
+}
+
+// ───────── Offline ─────────
+
+/**
+ * Progresso offline: simula 2 min de combate na onda atual (sem passar chefes),
+ * mede abates/segundo e aplica ao tempo fora. No servidor será igual.
+ */
+export function offlineProgress(state: GameState, now = Date.now()) {
+  const seconds = Math.min(Math.max(0, (now - state.lastSeen) / 1000), BALANCE.offlineMaxHours * 3600);
+  state.lastSeen = now;
+  if (seconds < 60) return null;
+
+  const rng = createRng(state.seed ^ Math.floor(now / 1000));
+  const farmWave = state.wave === BALANCE.wavesPerZone ? BALANCE.wavesPerZone - 1 : state.wave;
+  const battle = new Battle({ team: teamWithLevels(state), zone: state.zone, wave: farmWave, rng });
+  const SAMPLE = 120;
+  const counts: Record<KillKind, number> = { common: 0, boss: 0, anomalous: 0 };
+  for (let t = 0; t < SAMPLE; t++) {
+    battle.tick(1);
+    for (const e of battle.drainEvents()) {
+      if (e.type === 'kill') counts[e.kind]++;
+      if (e.type === 'waveCleared') battle.setWave(state.zone, farmWave);
+    }
+  }
+
+  const scale = seconds / SAMPLE;
+  const kills = Math.floor((counts.common + counts.anomalous) * scale);
+  const before = { gold: state.gold, mats: { ...state.materials }, keys: state.bunkerKeys };
+  const leveled = new Set<string>();
+
+  // Rola o loot abate a abate até 5000; acima disso multiplica a amostra (barato no celular).
+  const rolls = Math.min(kills, 5000);
+  const factor = kills / Math.max(1, rolls);
+  const agg: KillLoot = { gold: 0, materials: {}, bunkerKey: false };
+  let keys = 0;
+  for (let i = 0; i < rolls; i++) {
+    const kind: KillKind = rng() < counts.anomalous / Math.max(1, counts.common + counts.anomalous) ? 'anomalous' : 'common';
+    const l = rollKill(team(state), state.zone, kind, rng);
+    agg.gold += l.gold;
+    for (const [id, n] of Object.entries(l.materials)) agg.materials[id] = (agg.materials[id] ?? 0) + n;
+    if (l.bunkerKey) keys++;
+  }
+  applyLoot(state, {
+    gold: Math.round(agg.gold * factor),
+    materials: Object.fromEntries(Object.entries(agg.materials).map(([id, n]) => [id, Math.round(n * factor)])),
+    bunkerKey: false,
+  });
+  state.bunkerKeys = Math.min(BALANCE.bunkerKey.maxStored, state.bunkerKeys + Math.round(keys * factor));
+  grantXp(state, BALANCE.xp.perKill * state.zone * kills).forEach((id) => leveled.add(id));
+
+  const materials: Record<string, number> = {};
+  for (const [id, n] of Object.entries(state.materials)) {
+    const diff = n - (before.mats[id] ?? 0);
+    if (diff > 0) materials[id] = diff;
+  }
+  return {
+    seconds,
+    kills,
+    gold: state.gold - before.gold,
+    keys: state.bunkerKeys - before.keys,
+    materials,
+    leveled: [...leveled],
+  };
+}
+
+// ───────── Bunker diário ─────────
 
 export const todayKey = (d = new Date()) =>
   d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // reset 00:00 de Brasília
@@ -93,6 +221,8 @@ export const todayKey = (d = new Date()) =>
 export function canEnterBunker(state: GameState) {
   return state.lastBunkerDay !== todayKey() || state.bunkerKeys > 0;
 }
+
+// ───────── Save ─────────
 
 export function save(state: GameState) {
   state.lastSeen = Date.now();
@@ -103,12 +233,23 @@ export function save(state: GameState) {
   }
 }
 
+/** Carrega o save e completa campos que não existiam em versões antigas. */
 export function load(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return JSON.parse(raw) as GameState;
+    if (raw) return migrate(JSON.parse(raw));
   } catch {
     /* save corrompido — começa de novo */
   }
   return newGame();
+}
+
+export function migrate(old: Partial<GameState>): GameState {
+  const base = newGame();
+  const s = { ...base, ...old, version: 2 as const };
+  s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
+  s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
+  if (s.teamIds.length === 0) s.teamIds = base.teamIds;
+  if (s.wave > BALANCE.wavesPerZone) s.wave = 1;
+  return s;
 }
