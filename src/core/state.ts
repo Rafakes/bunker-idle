@@ -1,8 +1,9 @@
 import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
-import type { HeroDef, Item } from '../data/types';
-import { Battle } from './combat';
-import { rollKill, type KillKind, type KillLoot } from './drops';
+import type { HeroDef, Item, ItemSlot } from '../data/types';
+import { Battle, type TeamMember } from './combat';
+import { heroBonus } from './items';
+import { rollKill, type DropHero, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
 
 export interface HeroProgress {
@@ -23,6 +24,8 @@ export interface GameState {
   heroes: Record<string, HeroProgress>;
   materials: Record<string, number>;
   items: Item[];
+  /** heroId → slot → uid do item equipado */
+  equipment: Record<string, Partial<Record<ItemSlot, string>>>;
   pity: number;
   lastBunkerDay: string | null;
   lastSeen: number;
@@ -45,6 +48,7 @@ export function newGame(): GameState {
     heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0 }])),
     materials: {},
     items: [],
+    equipment: {},
     pity: 0,
     lastBunkerDay: null,
     lastSeen: Date.now(),
@@ -56,12 +60,18 @@ export function heroDef(id: string): HeroDef | undefined {
   return HEROES.find((h) => h.id === id);
 }
 
-export function team(state: GameState): HeroDef[] {
+export function teamDefs(state: GameState): HeroDef[] {
   return state.teamIds.map(heroDef).filter((h): h is HeroDef => !!h);
 }
 
-export function teamWithLevels(state: GameState) {
-  return team(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1 }));
+/** Equipe com nível e bônus dos itens — usada no combate e no Poder. */
+export function teamWithLevels(state: GameState): TeamMember[] {
+  return teamDefs(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1, bonus: heroBonus(state, def.id) }));
+}
+
+/** Equipe vista pelos drops: profissão, nível e bônus da ferramenta. */
+export function team(state: GameState): DropHero[] {
+  return teamWithLevels(state).map(({ def, level, bonus }) => ({ profession: def.profession, level, dropBonus: bonus?.dropBonus ?? 0 }));
 }
 
 export function createBattle(state: GameState, rng: Rng) {
@@ -248,6 +258,8 @@ export function migrate(old: Partial<GameState>): GameState {
   const base = newGame();
   const s = { ...base, ...old, version: 2 as const };
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
+  s.equipment = old.equipment ?? {};
+  s.items = old.items ?? [];
   s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
   if (s.teamIds.length === 0) s.teamIds = base.teamIds;
   if (s.wave > BALANCE.wavesPerZone) s.wave = 1;

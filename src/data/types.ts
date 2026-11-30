@@ -40,5 +40,8 @@ export interface Item {
   rarity: Rarity;
   level: number;
   element?: Element;
-  stats: Partial<Record<'atk' | 'def' | 'hp' | 'speed' | 'heal' | 'dropBonus', number>>;
+  stats: ItemStats;
 }
+
+export type StatKey = 'atk' | 'def' | 'hp' | 'speed' | 'heal' | 'dropBonus';
+export type ItemStats = Partial<Record<StatKey, number>>;

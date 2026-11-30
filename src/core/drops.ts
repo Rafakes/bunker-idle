@@ -2,6 +2,13 @@ import { BALANCE } from '../data/balance';
 import { PROFESSION_FAMILY } from '../data/heroes';
 import { FAMILIES, materialId } from '../data/materials';
 import type { HeroDef, MaterialFamily, Tier } from '../data/types';
+
+/** O que importa de um herói para os drops: profissão, nível e bônus da ferramenta (%). */
+export type DropHero = Pick<HeroDef, 'profession'> & { level?: number; dropBonus?: number };
+
+export function professionStrength(h: DropHero) {
+  return BALANCE.professionBonus * (1 + 0.02 * ((h.level ?? 1) - 1)) * (1 + (h.dropBonus ?? 0) / 100);
+}
 import { weightedPick, type Rng } from './rng';
 
 export type KillKind = 'common' | 'boss' | 'anomalous';
@@ -17,20 +24,20 @@ export function tierForZone(zone: number): Tier {
 }
 
 /** Pesos das famílias de material conforme as profissões da equipe. */
-export function familyWeights(team: HeroDef[]): Record<MaterialFamily, number> {
+export function familyWeights(team: DropHero[]): Record<MaterialFamily, number> {
   const w = Object.fromEntries(FAMILIES.map((f) => [f, 1])) as Record<MaterialFamily, number>;
   for (const hero of team) {
     const fam = PROFESSION_FAMILY[hero.profession];
-    if (fam !== 'ouro') w[fam] += BALANCE.professionBonus;
+    if (fam !== 'ouro') w[fam] += professionStrength(hero);
   }
   return w;
 }
 
-export function goldMultiplier(team: HeroDef[]): number {
-  return 1 + team.filter((h) => h.profession === 'saqueador').length * BALANCE.professionBonus;
+export function goldMultiplier(team: DropHero[]): number {
+  return 1 + team.filter((h) => h.profession === 'saqueador').reduce((s, h) => s + professionStrength(h), 0);
 }
 
-export function rollKill(team: HeroDef[], zone: number, kind: KillKind, rng: Rng): KillLoot {
+export function rollKill(team: DropHero[], zone: number, kind: KillKind, rng: Rng): KillLoot {
   const loot: KillLoot = { gold: 0, materials: {}, bunkerKey: false };
   const kindMult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
 

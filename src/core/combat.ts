@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/balance';
-import type { Element, HeroClass, HeroDef, ZombieDef } from '../data/types';
+import type { Element, HeroClass, HeroDef, ItemStats, ZombieDef } from '../data/types';
 import { STRONG_AGAINST, ZOMBIES } from '../data/zombies';
 import type { KillKind } from './drops';
 import type { Rng } from './rng';
@@ -28,6 +28,10 @@ export interface HeroUnit {
   hp: number;
   maxHp: number;
   atk: number;
+  /** redução de dano 0–1 (da Defesa) */
+  armor: number;
+  speedMult: number;
+  regen: number;
   alive: boolean;
   attackTimer: number;
   skillTimer: number;
@@ -63,16 +67,29 @@ export type BattleEvent =
   | { type: 'teamWiped'; wasBoss: boolean }
   | { type: 'newWave'; boss: boolean };
 
+export interface TeamMember {
+  def: HeroDef;
+  level: number;
+  bonus?: ItemStats;
+}
+
 export interface BattleOptions {
-  team: { def: HeroDef; level: number }[];
+  team: TeamMember[];
   zone: number;
   wave: number;
   rng: Rng;
 }
 
-export function heroStats(def: HeroDef, level: number) {
+export function heroStats(def: HeroDef, level: number, bonus: ItemStats = {}) {
   const mult = 1 + C.heroLevelGrowth * (level - 1);
-  return { maxHp: Math.round(def.baseHp * mult), atk: Math.round(def.baseAtk * mult * 10) / 10 };
+  const d = bonus.def ?? 0;
+  return {
+    maxHp: Math.round(def.baseHp * mult + (bonus.hp ?? 0)),
+    atk: Math.round((def.baseAtk * mult + (bonus.atk ?? 0)) * 10) / 10,
+    armor: d / (d + 100),
+    speedMult: 1 + (bonus.speed ?? 0) / 100,
+    regen: bonus.heal ?? 0,
+  };
 }
 
 export function elementMult(attacker: Element, defender: Element) {
@@ -97,10 +114,10 @@ export class Battle {
     this.rng = opts.rng;
     this.zone = opts.zone;
     this.wave = opts.wave;
-    this.heroes = opts.team.map(({ def, level }) => {
-      const s = heroStats(def, level);
+    this.heroes = opts.team.map(({ def, level, bonus }) => {
+      const s = heroStats(def, level, bonus);
       return {
-        def, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, alive: true,
+        def, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, armor: s.armor, speedMult: s.speedMult, regen: s.regen, alive: true,
         attackTimer: this.rng() * 0.5, skillTimer: SKILL_COOLDOWN[def.heroClass] * 0.5,
         attackCount: 0, slowedFor: 0, stunnedFor: 0, poison: null,
       };
@@ -215,6 +232,7 @@ export class Battle {
       if (h.poison.left <= 0) h.poison = null;
       if (!h.alive) return;
     }
+    if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * dt);
     h.slowedFor = Math.max(0, h.slowedFor - dt);
     if (h.stunnedFor > 0) {
       h.stunnedFor -= dt;
@@ -230,7 +248,7 @@ export class Battle {
     }
 
     // Ataque básico
-    h.attackTimer += dt / (h.slowedFor > 0 ? 1.5 : 1);
+    h.attackTimer += (dt * h.speedMult) / (h.slowedFor > 0 ? 1.5 : 1);
     if (h.attackTimer >= ATTACK_INTERVAL[h.def.heroClass]) {
       h.attackTimer = 0;
       h.attackCount++;
@@ -368,7 +386,7 @@ export class Battle {
   private hurtHero(index: number, base: number, show: boolean) {
     const h = this.heroes[index];
     if (!h.alive) return;
-    const amount = base * (this.barricadeFor > 0 ? 0.7 : 1);
+    const amount = base * (this.barricadeFor > 0 ? 0.7 : 1) * (1 - h.armor);
     h.hp -= amount;
     if (show) this.events.push({ type: 'damage', target: 'hero', index, amount: Math.round(amount) });
     if (h.hp <= 0) {
@@ -379,11 +397,12 @@ export class Battle {
 }
 
 /** Poder (⚡): resumo da força da equipe. */
-export function teamPower(team: { def: HeroDef; level: number }[]) {
+export function teamPower(team: TeamMember[]) {
   return Math.round(
-    team.reduce((s, { def, level }) => {
-      const st = heroStats(def, level);
-      return s + st.atk * 10 + st.maxHp;
+    team.reduce((s, { def, level, bonus }) => {
+      const st = heroStats(def, level, bonus);
+      const effHp = st.maxHp / (1 - st.armor) + st.regen * 30;
+      return s + st.atk * st.speedMult * 10 + effHp;
     }, 0),
   );
 }

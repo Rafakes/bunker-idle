@@ -4,7 +4,10 @@ import { BALANCE } from '../data/balance';
 import { Battle, elementMult, type BattleEvent } from './combat';
 import { familyWeights, rollKill } from './drops';
 import { createRng } from './rng';
-import { synthesize } from './synthesis';
+import { rarityChances, refine, synthesize } from './synthesis';
+import { autoEquip, dismantle, equip, heroBonus } from './items';
+import { heroStats } from './combat';
+import type { Item } from '../data/types';
 import { grantXp, migrate, newGame, offlineProgress, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
 
 function simulate(battle: Battle, seconds: number) {
@@ -33,13 +36,13 @@ describe('drops', () => {
 
 describe('síntese', () => {
   it('pity garante Épico', () => {
-    const res = synthesize('arma', Array(5).fill('metal_t1'), 49, () => 0);
+    const res = synthesize('arma', Array(5).fill('metal_t1'), [], 49, () => 0);
     expect(res.item.rarity).toBe('epico');
     expect(res.pityCounter).toBe(0);
   });
 
   it('recusa poucos materiais', () => {
-    expect(() => synthesize('arma', ['metal_t1'], 0, createRng(1))).toThrow();
+    expect(() => synthesize('arma', ['metal_t1'], [], 0, createRng(1))).toThrow();
   });
 });
 
@@ -106,5 +109,62 @@ describe('progressão', () => {
     expect(s.gold).toBe(50);
     expect(s.heroes.bruno.level).toBe(1);
     expect(s.farmMode).toBe(false);
+  });
+});
+
+const sword = (uid: string, atk: number): Item => ({ uid, slot: 'arma', rarity: 'raro', level: 10, stats: { atk } });
+
+describe('itens (Fase 2)', () => {
+  it('equipar soma atributos ao herói', () => {
+    const s = newGame();
+    s.items.push(sword('a', 20));
+    equip(s, 'bruno', 'a');
+    expect(heroBonus(s, 'bruno').atk).toBe(20);
+    const base = heroStats(HEROES[0], 1).atk;
+    expect(heroStats(HEROES[0], 1, heroBonus(s, 'bruno')).atk).toBe(base + 20);
+  });
+
+  it('equipar noutro herói tira do anterior', () => {
+    const s = newGame();
+    s.items.push(sword('a', 5));
+    equip(s, 'bruno', 'a');
+    equip(s, 'lia', 'a');
+    expect(heroBonus(s, 'bruno').atk).toBeUndefined();
+    expect(heroBonus(s, 'lia').atk).toBe(5);
+  });
+
+  it('Melhores itens dá o melhor ao 1º da equipe', () => {
+    const s = newGame();
+    s.items.push(sword('fraca', 3), sword('forte', 30));
+    autoEquip(s, s.teamIds);
+    expect(s.equipment[s.teamIds[0]].arma).toBe('forte');
+    expect(s.equipment[s.teamIds[1]].arma).toBe('fraca');
+  });
+
+  it('não desmonta item equipado', () => {
+    const s = newGame();
+    s.items.push(sword('a', 5), sword('b', 5));
+    equip(s, 'bruno', 'a');
+    expect(dismantle(s, 'a', createRng(1))).toBeNull();
+    expect(dismantle(s, 'b', createRng(1))!.gold).toBeGreaterThan(0);
+    expect(s.items.map((i) => i.uid)).toEqual(['a']);
+  });
+
+  it('ferramenta aumenta o bônus de profissão', () => {
+    const base = familyWeights([{ profession: 'mecanico' }]).metal;
+    const tool = familyWeights([{ profession: 'mecanico', dropBonus: 100 }]).metal;
+    expect(tool).toBeGreaterThan(base);
+  });
+
+  it('opcionais aumentam a chance de raridade alta', () => {
+    expect(rarityChances(['essencia_t4', 'essencia_t4']).epico).toBeGreaterThan(rarityChances().epico);
+  });
+
+  it('refinar: 3 → 1 do tier seguinte', () => {
+    const mats: Record<string, number> = { metal_t1: 4 };
+    const r = refine(mats, 'metal_t1', 1000);
+    expect(r?.out).toBe('metal_t2');
+    expect(mats).toEqual({ metal_t1: 1, metal_t2: 1 });
+    expect(refine(mats, 'metal_t1', 1000)).toBeNull();
   });
 });
