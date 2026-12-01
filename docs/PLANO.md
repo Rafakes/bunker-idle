@@ -224,6 +224,17 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 
 ---
 
+## 10b. Progressão (save v3, dez/2026)
+- **Início:** o jogador escolhe 1 de 3 heróis (Bruno, Lia ou Tiago). Saves antigos recomeçam.
+- **Equipe:** 3 vagas; **5 a partir da zona 10**.
+- **Baús de herói 🧑‍🚀:** prêmios de zona (3, 7, 11, 15, 20), chefes (2%), anômalos (1%), bônus das missões. Com vaga livre dão sempre herói novo; repetidos viram **🧩 fragmentos** (pedidos na promoção ★: 3×★ atual).
+- **Receitas:** começa só com 4 básicas (Taco, Jaqueta Rasgada, Pulseira, Lanterna). As outras saem de **📜 baús de receitas** (zonas 2, 4, 6, 9, 13, 18; chefes 20%; anômalos 8%) e de baús do Bunker.
+- **Ouro escasso:** 2/abate × zona; treinar custa 30×Nv^2,3. Treinar e criar disputam o mesmo ouro.
+- **Dificuldade:** vida dos zumbis ×1,38 por zona; chefe ×3 vida.
+- **Ritmo medido** (`scripts/simulate-progress.ts`, minutos ativos): zona 3 ≈ 15–55 · zona 10 ≈ 60–150 · zona 13 ≈ 130–850 · zona 15 ≈ 750–1200.
+
+---
+
 ## 11. Métricas para acompanhar
 - Retenção D1 / D7 / D30
 - Tempo até o 1º chefe e até o 1º Bunker
@@ -234,4 +245,4 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 - Nome final do jogo.
 - Tema visual: pixel art como a referência?
 - Lançar 18+ ou com regras para menores?
-- Haverá gacha de heróis? (Se sim, só com moeda ganha jogando — ver secção 8.)
+- Gacha de heróis: resolvido com baús de herói ganhos jogando (ver 10b).
