@@ -3,17 +3,18 @@
  * O servidor é quem decide: valida, aplica e guarda os números aleatórios usados (rolls),
  * para o navegador conseguir reproduzir exatamente o mesmo resultado.
  */
-import { BALANCE } from '../data/balance';
 import type { ItemSlot } from '../data/types';
 import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
 import { autoEquip, dismantle, equip, findItem, SLOTS, unequip } from './items';
 import type { Rng } from './rng';
 import { challengeBoss, heroDef, toggleTeamMember, trainHero, type GameState } from './state';
-import { MAX_OPTIONAL, refine, synthesize } from './synthesis';
+import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
+import { enhance, EnhanceError } from './enhance';
 import type { Item } from '../data/types';
 
 export type Action =
-  | { type: 'synth'; slot: ItemSlot; required: string[]; optional: string[] }
+  | { type: 'synth'; recipeId: string; catalysts: string[] }
+  | { type: 'enhance'; uid: string }
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'train'; heroId: string }
@@ -26,12 +27,13 @@ export type Action =
 
 export type ActionResult =
   | { type: 'synth'; item: Item }
+  | { type: 'enhance'; success: boolean; plus: number }
   | { type: 'dismantle'; gold: number; materials: Record<string, number> }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
 
 /** Ações que usam sorte: o navegador espera pelo servidor para saber o resultado. */
-export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'dismantle', 'bunker']);
+export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
 export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss']);
@@ -40,12 +42,6 @@ export class ActionError extends Error {}
 
 function fail(msg: string): never {
   throw new ActionError(msg);
-}
-
-function countSelected(ids: string[]) {
-  const c: Record<string, number> = {};
-  for (const id of ids) c[id] = (c[id] ?? 0) + 1;
-  return c;
 }
 
 /** Valida a forma da ação (dados vindos da rede). */
@@ -60,7 +56,9 @@ export function parseAction(raw: unknown): Action {
   const slot = () => (SLOTS.includes(a.slot as ItemSlot) ? (a.slot as ItemSlot) : fail('Slot inválido'));
   switch (a.type) {
     case 'synth':
-      return { type: 'synth', slot: slot(), required: strArr('required', BALANCE.synth.materialsRequired), optional: strArr('optional', MAX_OPTIONAL) };
+      return { type: 'synth', recipeId: str('recipeId'), catalysts: strArr('catalysts', MAX_CATALYSTS) };
+    case 'enhance':
+      return { type: 'enhance', uid: str('uid') };
     case 'refine':
       return { type: 'refine', id: str('id') };
     case 'dismantle':
@@ -92,17 +90,20 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
   const hero = (id: string) => heroDef(id) ?? fail('Herói desconhecido');
 
   switch (action.type) {
-    case 'synth': {
-      const all = [...action.required, ...action.optional];
-      for (const [id, n] of Object.entries(countSelected(all))) {
-        if ((state.materials[id] ?? 0) < n) fail('Materiais insuficientes');
+    case 'synth':
+      try {
+        return { type: 'synth', item: craft(state, action.recipeId, action.catalysts, rng) };
+      } catch (e) {
+        if (e instanceof CraftError) fail(e.message);
+        throw e;
       }
-      const res = synthesize(action.slot, action.required, action.optional, state.pity, rng);
-      all.forEach((id) => (state.materials[id] -= 1));
-      state.items.push(res.item);
-      state.pity = res.pityCounter;
-      return { type: 'synth', item: res.item };
-    }
+    case 'enhance':
+      try {
+        return { type: 'enhance', ...enhance(state, action.uid, rng) };
+      } catch (e) {
+        if (e instanceof EnhanceError) fail(e.message);
+        throw e;
+      }
     case 'refine': {
       const r = refine(state.materials, action.id, state.gold) ?? fail('Não dá para refinar');
       state.gold -= r.cost;

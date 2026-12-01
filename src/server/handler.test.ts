@@ -16,7 +16,7 @@ function strongState() {
   const s = newGame();
   s.zone = 3;
   for (const id in s.heroes) s.heroes[id].level = 10;
-  s.materials = { metal_t1: 20, essencia_t1: 10 };
+  s.materials = { metal_t1: 20, tecido_t1: 10, essencia_t1: 10 };
   s.gold = 5000;
   return s;
 }
@@ -52,7 +52,7 @@ describe('servidor', () => {
     const now = T0 + 20_000;
     const b = handleRequest(
       a.row,
-      { op: 'action', seed: a.response.seed, t: 20_000, action: { type: 'synth', slot: 'arma', required: Array(5).fill('metal_t1'), optional: ['essencia_t1'] } },
+      { op: 'action', seed: a.response.seed, t: 20_000, action: { type: 'synth', recipeId: 'facao', catalysts: ['essencia_t1'] } },
       now,
       rand,
     );
@@ -61,11 +61,20 @@ describe('servidor', () => {
     const client = clientView(b.response, now);
     expect(client.state.items).toEqual(b.row.state.items);
     expect(client.state.materials.metal_t1).toBe(b.row.state.materials.metal_t1);
+    expect(b.row.state.items[0].name).toBe('Facão de Sucata');
+  });
+
+  it('janela com ação de versão antiga não quebra o servidor', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const broken: SaveRow = { ...a.row, window_actions: [{ t: 1000, at: T0, action: { type: 'synth', slot: 'arma', required: [], optional: [] } as never, rolls: [] }] };
+    const b = handleRequest(broken, { op: 'sync' }, T0 + 5000, rand);
+    expect(b.logs.some((l) => l.kind === 'window_reset')).toBe(true);
+    expect(b.response.actions).toHaveLength(0);
   });
 
   it('ação inválida não muda nada e devolve erro', () => {
     const a = handleRequest(null, { op: 'sync' }, T0, rand);
-    const b = handleRequest(a.row, { op: 'action', action: { type: 'synth', slot: 'arma', required: Array(5).fill('metal_t4'), optional: [] } }, T0 + 1000, rand);
+    const b = handleRequest(a.row, { op: 'action', action: { type: 'synth', recipeId: 'facao', catalysts: [] } }, T0 + 1000, rand);
     expect(b.response.error).toBe('Materiais insuficientes');
     expect(b.row.state.items).toHaveLength(0);
     const c = handleRequest(a.row, { op: 'action', action: { type: 'hack', gold: 1e9 } }, T0 + 1000, rand);

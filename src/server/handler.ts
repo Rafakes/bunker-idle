@@ -14,6 +14,7 @@ import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
 import { migrate, newGame, offlineProgress, type GameState } from '../core/state';
 import { BALANCE, RARITY_ORDER } from '../data/balance';
 import type { Item } from '../data/types';
+import { recipeById } from '../data/recipes';
 
 export const WINDOW_MAX_MS = 10 * 60 * 1000;
 /** Sem pedidos há mais do que isto → o jogador fechou o jogo. */
@@ -95,6 +96,8 @@ export function sanitizeImport(raw: unknown): GameState {
       rarity: i.rarity,
       level: Math.max(1, num(i.level, 40)),
       stats: Object.fromEntries(Object.entries(i.stats ?? {}).map(([k, v]) => [k, num(v, 500)])),
+      ...(typeof i.recipeId === 'string' && recipeById(i.recipeId) ? { recipeId: i.recipeId, name: recipeById(i.recipeId)!.name } : {}),
+      plus: num(i.plus, 10),
     }));
   const uids = new Set(s.items.map((i) => i.uid));
   s.equipment = Object.fromEntries(
@@ -124,16 +127,32 @@ export function handleRequest(
     row = { state, window_state: state, battle_seed: newSeed(random), window_start: now, window_actions: [], imported, last_tick: now };
     logs.push({ kind: imported ? 'create_import' : 'create', payload: { zone: state.zone } });
   } else {
-    row = { ...existing, window_state: existing.window_state ?? existing.state, window_actions: existing.window_actions ?? [] };
+    // migrate: saves de versões antigas ganham os campos novos (ex.: plantas iniciais)
+    row = {
+      ...existing,
+      state: migrate(existing.state),
+      window_state: migrate(existing.window_state ?? existing.state),
+      window_actions: existing.window_actions ?? [],
+    };
   }
 
   // 2) Põe a janela em dia
   const elapsed = Math.max(0, now - row.window_start);
   const onlineUntil = Math.min(elapsed, Math.max(0, row.last_tick - row.window_start) + ONLINE_GRACE_MS);
   const onlineMs = Math.floor(onlineUntil / STEP_MS) * STEP_MS;
-  let session = GameSession.replay(row.window_state!, row.battle_seed, row.window_actions, onlineMs);
-  let offline: OfflineSummary | null = null;
+  let session: GameSession;
   let rotate = elapsed > WINDOW_MAX_MS || row.window_actions.length >= MAX_ACTIONS_PER_WINDOW;
+  try {
+    session = GameSession.replay(row.window_state!, row.battle_seed, row.window_actions, onlineMs);
+  } catch {
+    // janela de uma versão antiga do jogo que já não reproduz: recomeça a partir do último estado guardado
+    logs.push({ kind: 'window_reset', payload: { actions: row.window_actions.length } });
+    row.window_state = row.state;
+    row.window_actions = [];
+    session = new GameSession(row.state, row.battle_seed);
+    rotate = true;
+  }
+  let offline: OfflineSummary | null = null;
 
   if (elapsed - onlineUntil > 60_000) {
     // Esteve fora: o tempo depois do último sinal de vida conta como offline

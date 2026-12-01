@@ -1,5 +1,6 @@
 import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
+import { recipeById } from '../data/recipes';
 import { closeModal, fmt, itemCard, openModal } from './common';
 
 const CHEST_LABEL = { madeira: 'Baú de Madeira', ferro: 'Baú de Ferro', ouro: 'Baú de Ouro' } as const;
@@ -17,6 +18,8 @@ export function showChest(result: BunkerResult, onClose: () => void) {
     ),
   ];
   const items = r.items.map((it) => `<div class="reveal">${itemCard(it)}</div>`);
+  const bp = r.blueprint ? recipeById(r.blueprint) : null;
+  if (bp) rewards.unshift(`<li class="reveal blueprint"><span>📜 Planta nova!</span><b>${bp.icon} ${bp.name}</b></li>`);
 
   openModal(
     `<h2>${type.icon} ${type.name}</h2>

@@ -3,8 +3,10 @@ import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
 import { Battle } from './combat';
 import { tierForZone } from './drops';
 import { createRng, type Rng } from './rng';
-import { canEnterBunker, teamWithLevels, todayKey, type GameState } from './state';
-import { synthesize } from './synthesis';
+import { canEnterBunker, grantBlueprint, teamWithLevels, todayKey, type GameState } from './state';
+import { rollItem } from './synthesis';
+import { recipeFor } from '../data/recipes';
+import { BALANCE } from '../data/balance';
 
 export type BunkerTypeId = 'militar' | 'hospital' | 'laboratorio' | 'central';
 
@@ -43,6 +45,8 @@ export interface BunkerRewards {
   materials: Record<string, number>;
   items: Item[];
   chest: ChestTier;
+  /** planta nova que veio no baú (se houver) */
+  blueprint?: string | null;
 }
 
 export interface BunkerResult {
@@ -89,9 +93,8 @@ export function rollBunkerRewards(type: BunkerType, zone: number, rooms: number,
   // Itens: o baú usa a mesma síntese, com reforço de raridade (não mexe no pity do jogador).
   const items: Item[] = [];
   const itemCount = full ? 2 : rooms >= 3 ? 1 : 0;
-  const base = Array(5).fill(materialId(type.families[0], tier));
   const boosters = Array(full ? 2 : 1).fill(materialId('essencia', tier));
-  for (let i = 0; i < itemCount; i++) items.push(synthesize(type.slot, base, boosters, 0, rng).item);
+  for (let i = 0; i < itemCount; i++) items.push(rollItem(recipeFor(type.slot, tier), boosters, 0, rng).item);
 
   return { gold: 60 * zone * Math.max(1, rooms), materials, items, chest: chestFor(rooms) };
 }
@@ -122,5 +125,10 @@ export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, no
   state.gold += r.gold;
   for (const [id, n] of Object.entries(r.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
   state.items.push(...r.items);
+
+  // Planta: garantida no baú de ouro, às vezes no de ferro
+  const bpRng = createRng(result.seed ^ 0x27d4eb2d);
+  const bpChance = r.chest === 'ouro' ? BALANCE.blueprint.bunkerOuro : r.chest === 'ferro' ? BALANCE.blueprint.bunkerFerro : 0;
+  r.blueprint = bpRng() < bpChance ? grantBlueprint(state, Math.min(4, tierForZone(result.zone) + 1) as Tier, bpRng) : null;
   return result;
 }

@@ -22,6 +22,9 @@ export const BALANCE = {
 
   market: { feePercent: 10 },
 
+  /** Chance de cair uma planta nova (receita) — só de inimigos fortes. */
+  blueprint: { boss: 0.25, anomalous: 0.05, bunkerFerro: 0.35, bunkerOuro: 1 },
+
   combat: {
     zombiesPerWave: 3,
     zombieAtkGrowth: 1.12, // por zona

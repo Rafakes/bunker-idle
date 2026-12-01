@@ -26,9 +26,15 @@ export interface Inventory {
   equipment: Record<string, Partial<Record<ItemSlot, string>>>;
 }
 
+/** Atributos com o aprimoramento aplicado (+10% dos base por cada +). */
+export function itemStats(item: Item): ItemStats {
+  const mult = 1 + 0.1 * (item.plus ?? 0);
+  return Object.fromEntries((Object.entries(item.stats) as [StatKey, number][]).map(([k, v]) => [k, Math.round(v * mult)]));
+}
+
 export function itemScore(item: Item) {
   return Math.round(
-    (Object.entries(item.stats) as [StatKey, number][]).reduce((s, [k, v]) => s + v * STAT_WEIGHT[k], 0),
+    (Object.entries(itemStats(item)) as [StatKey, number][]).reduce((s, [k, v]) => s + v * STAT_WEIGHT[k], 0),
   );
 }
 
@@ -55,7 +61,7 @@ export function heroItems(inv: Inventory, heroId: string): Item[] {
 export function heroBonus(inv: Inventory, heroId: string): ItemStats {
   const total: ItemStats = {};
   for (const item of heroItems(inv, heroId)) {
-    for (const [k, v] of Object.entries(item.stats) as [StatKey, number][]) total[k] = (total[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(itemStats(item)) as [StatKey, number][]) total[k] = (total[k] ?? 0) + v;
   }
   return total;
 }

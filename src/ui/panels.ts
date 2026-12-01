@@ -8,7 +8,10 @@ import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
 import { equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
 import { heroDef, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
-import { MAX_OPTIONAL, rarityChances, refineCost, REFINE_INPUT, previewStats } from '../core/synthesis';
+import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, statRange } from '../core/synthesis';
+import { RECIPES, recipeById, type Recipe } from '../data/recipes';
+import { FAMILY_ICON, openEnhance, playCraft } from './craft';
+import { enhanceInfo } from '../core/enhance';
 import { CLASS_LABEL, closeModal, ELEMENT_ICON, FAMILY_LABEL, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
 
 export type Tab = 'team' | 'items' | 'materials' | 'synth' | 'bunker';
@@ -142,21 +145,34 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
         ? `<div class="cards">${items
             .map((item) => {
               const owner = equippedBy(state, item.uid);
-              const action = owner
+              const info = enhanceInfo(item);
+              const enh = `<button class="${info.maxed ? '' : 'gold'}" data-enhance="${item.uid}" ${info.maxed ? 'disabled' : ''}>${info.maxed ? 'Máx. +10' : `⬆️ +${info.plus + 1}`}</button>`;
+              const second = owner
                 ? `<button disabled>Com ${heroDef(owner)?.name}</button>`
                 : confirmDismantle === item.uid
                   ? `<button class="danger" data-dismantle="${item.uid}">Confirmar?</button>`
                   : `<button data-ask="${item.uid}">♻️ Desmontar</button>`;
-              return itemCard(item, '', action);
+              return itemCard(item, '', enh + second);
             })
             .join('')}</div>`
-        : '<p class="muted">Sem itens. Use a Síntese para criar.</p>'
+        : '<p class="muted">Sem itens. Fabrique na Síntese ou ganhe no Bunker.</p>'
     }`;
 
   el.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((b) =>
     b.addEventListener('click', () => {
       itemFilter = b.dataset.filter as ItemSlot | 'all';
       rerender();
+    }),
+  );
+  el.querySelectorAll<HTMLButtonElement>('[data-enhance]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const uid = b.dataset.enhance!;
+      openEnhance({
+        getItem: () => ctx.state.items.find((i) => i.uid === uid),
+        gold: () => ctx.state.gold,
+        have: (id) => ctx.state.materials[id] ?? 0,
+        run: () => act({ type: 'enhance', uid }),
+      });
     }),
   );
   el.querySelectorAll<HTMLButtonElement>('[data-ask]').forEach((b) =>
@@ -198,101 +214,126 @@ function renderMaterials(el: HTMLElement, { state, act }: PanelCtx) {
   );
 }
 
-// ───────────────────────── Síntese ─────────────────────────
+// ───────────────────────── Síntese (Oficina) ─────────────────────────
 
-const synthSel: { slot: ItemSlot; required: string[]; optional: string[] } = { slot: 'arma', required: [], optional: [] };
-let lastSynth: string | null = null;
+let synthFilter: ItemSlot | 'all' = 'all';
+let selectedRecipe: string | null = null;
+let catalysts: string[] = [];
 
-function available(state: GameState, id: string) {
-  const used = [...synthSel.required, ...synthSel.optional].filter((x) => x === id).length;
-  return (state.materials[id] ?? 0) - used;
+const TIER_STARS = (t: number) => '★'.repeat(t);
+
+function costChips(state: GameState, recipe: Recipe, extra: string[] = []) {
+  const need: Record<string, number> = { ...recipe.cost };
+  for (const id of extra) need[id] = (need[id] ?? 0) + 1;
+  return Object.entries(need)
+    .map(([id, n]) => {
+      const m = materialById(id)!;
+      const have = state.materials[id] ?? 0;
+      return `<span class="cost ${have >= n ? 'ok' : 'bad'}">${FAMILY_ICON[m.family]} ${m.name} <b>${Math.min(have, 999)}/${n}</b></span>`;
+    })
+    .join('');
 }
 
-/** Remove escolhas que já não existem no inventário (ex.: depois de refinar). */
-function validateSelection(state: GameState) {
-  for (const list of [synthSel.required, synthSel.optional]) {
-    for (let i = list.length - 1; i >= 0; i--) if (available(state, list[i]) < 0) list.splice(i, 1);
+function renderSynth(el: HTMLElement, ctx: PanelCtx) {
+  const { state } = ctx;
+  const known = RECIPES.filter((r) => state.blueprints.includes(r.id));
+  if (!selectedRecipe || !state.blueprints.includes(selectedRecipe)) {
+    selectedRecipe = (known.find((r) => checkCraft(state, r).ok) ?? known[0])?.id ?? null;
+    catalysts = [];
   }
-}
+  // remove catalisadores que já não tem
+  catalysts = catalysts.filter((id, i) => (state.materials[id] ?? 0) > catalysts.slice(0, i).filter((x) => x === id).length);
 
-function renderSynth(el: HTMLElement, { state, act, rerender }: PanelCtx) {
-  validateSelection(state);
-  const need = BALANCE.synth.materialsRequired;
-  const chances = rarityChances(synthSel.optional);
-  const preview = previewStats(synthSel.slot, synthSel.required);
-  const chip = (id: string, i: number, kind: string) =>
-    `<button class="mat-chip" data-remove="${kind}:${i}">${materialById(id)?.name} <small>T${materialById(id)?.tier}</small> ✕</button>`;
-  const owned = MATERIALS.filter((m) => (state.materials[m.id] ?? 0) > 0);
-  const last = lastSynth ? findItem(state, lastSynth) : undefined;
+  const recipe = selectedRecipe ? recipeById(selectedRecipe)! : null;
+  const list = RECIPES.filter((r) => synthFilter === 'all' || r.slot === synthFilter);
+
+  let detail = '';
+  if (recipe) {
+    const check = checkCraft(state, recipe, catalysts);
+    const chances = rarityChances(catalysts);
+    const essences = MATERIALS.filter((m) => m.family === 'essencia' && (state.materials[m.id] ?? 0) - catalysts.filter((x) => x === m.id).length > 0);
+    const reason = !check.known ? 'Planta desconhecida' : check.missing.length ? `Falta: ${check.missing.map((m) => `${m.need - m.have} ${materialById(m.id)!.name}`).join(', ')}` : check.goldMissing ? `Falta 🪙${fmt(check.goldMissing)}` : '';
+    const ranges = (['comum', 'incomum', 'raro', 'epico', 'lendario'] as Rarity[])
+      .map((r) => {
+        const sr = statRange(recipe, r);
+        return `<tr><td class="t-${r}">${RARITY_LABEL[r]}</td><td>${chances[r] < 1 ? chances[r].toFixed(1) : chances[r].toFixed(0)}%</td><td>${sr.primaryRange[0]}–${sr.primaryRange[1]}</td><td>${sr.secondaryRange[0]}–${sr.secondaryRange[1]}</td></tr>`;
+      })
+      .join('');
+    const sr0 = statRange(recipe, 'comum');
+    detail = `<div class="recipe-detail">
+      <div class="rd-head"><span class="rd-icon">${recipe.icon}</span><div><b>${recipe.name}</b><small>${SLOT_LABEL[recipe.slot]} · Nv. ${recipe.tier * 10} · <span class="stars">${TIER_STARS(recipe.tier)}</span></small><small class="muted">${recipe.flavor}</small></div></div>
+      <div class="costs">${costChips(state, recipe)}<span class="cost ${state.gold >= recipe.gold ? 'ok' : 'bad'}">🪙 <b>${fmt(recipe.gold)}</b></span></div>
+      <table class="ranges"><tr><th>Raridade</th><th>Chance</th><th>${STAT_LABEL[sr0.primary]}</th><th>${STAT_LABEL[sr0.secondary]}</th></tr>${ranges}</table>
+      <div class="catalysts">
+        <small>🔮 Catalisadores (${catalysts.length}/${MAX_CATALYSTS}) — Essência aumenta a chance de raridade alta:</small>
+        <div class="mat-chips">
+          ${catalysts.map((id, i) => `<button class="mat-chip on" data-cat-del="${i}">${materialById(id)!.name} ✕</button>`).join('')}
+          ${catalysts.length < MAX_CATALYSTS ? essences.map((m) => `<button class="mat-chip" data-cat-add="${m.id}">+ ${m.name} (${(state.materials[m.id] ?? 0) - catalysts.filter((x) => x === m.id).length})</button>`).join('') : ''}
+          ${!essences.length && !catalysts.length ? '<small class="muted">Sem Essência. A Ocultista ajuda a encontrar.</small>' : ''}
+        </div>
+      </div>
+      <p class="muted">Épico garantido em ${BALANCE.synth.pityEpicAfter - state.pity} fabricações</p>
+      <button id="do-craft" class="gold wide" ${check.ok ? '' : 'disabled'}>${check.ok ? `🔨 Fabricar` : reason}</button>
+    </div>`;
+  }
 
   el.innerHTML = `
-    <div class="chips">${SLOTS.map((s) => `<button data-slot="${s}" class="${synthSel.slot === s ? 'active' : ''}">${SLOT_ICON[s]} ${SLOT_LABEL[s]}</button>`).join('')}</div>
-
-    <h3>Obrigatórios ${synthSel.required.length}/${need} <button class="mini" id="auto-fill">Auto</button></h3>
-    <div class="mat-chips">${synthSel.required.map((id, i) => chip(id, i, 'r')).join('') || '<small class="muted">Toque em "+" num material abaixo</small>'}</div>
-    <h3>Opcionais ${synthSel.optional.length}/${MAX_OPTIONAL} <small class="muted">aumentam a raridade</small></h3>
-    <div class="mat-chips">${synthSel.optional.map((id, i) => chip(id, i, 'o')).join('') || '<small class="muted">—</small>'}</div>
-
-    <div class="odds">${(Object.entries(chances) as [Rarity, number][])
-      .map(([r, p]) => `<span class="t-${r}">${RARITY_LABEL[r]} ${p < 1 ? p.toFixed(1) : p.toFixed(0)}%</span>`)
-      .join('')}</div>
-    ${preview ? `<p class="muted">Item Nv. ${preview.level} · principal ${STAT_LABEL[preview.primary]} · extra ${STAT_LABEL[preview.secondary]}</p>` : ''}
-    <p class="muted">Épico garantido em ${BALANCE.synth.pityEpicAfter - state.pity} sínteses</p>
-    <button id="do-synth" class="gold wide" ${synthSel.required.length === need ? '' : 'disabled'}>🧪 Sintetizar</button>
-    ${last ? `<h3>Resultado</h3>${itemCard(last)}` : ''}
-
-    <h3>Seus materiais</h3>
-    <ul class="list mats">${owned
-      .map((m) => {
-        const left = available(state, m.id);
-        return `<li><span>${m.name} <small>T${m.tier}</small></span><b>${left}</b>
-          <span class="pair">
-            <button class="mini" data-add="r:${m.id}" ${left > 0 && synthSel.required.length < need ? '' : 'disabled'}>+</button>
-            <button class="mini" data-add="o:${m.id}" ${left > 0 && synthSel.optional.length < MAX_OPTIONAL ? '' : 'disabled'}>+ opc</button>
-          </span></li>`;
+    <div class="panel-head"><p>📜 Plantas <b>${known.length}/${RECIPES.length}</b></p><small class="muted">Novas plantas: chefes, anômalos e Bunkers</small></div>
+    ${detail}
+    <div class="chips">
+      <button data-rfilter="all" class="${synthFilter === 'all' ? 'active' : ''}">Todas</button>
+      ${SLOTS.map((sl) => `<button data-rfilter="${sl}" class="${synthFilter === sl ? 'active' : ''}">${SLOT_ICON[sl]}</button>`).join('')}
+    </div>
+    <div class="recipes">${list
+      .map((r) => {
+        if (!state.blueprints.includes(r.id)) {
+          return `<div class="recipe locked"><span class="r-icon">🔒</span><div><b>???</b><small>${SLOT_LABEL[r.slot]} · <span class="stars">${TIER_STARS(r.tier)}</span></small></div></div>`;
+        }
+        const ok = checkCraft(state, r).ok;
+        return `<button class="recipe ${r.id === selectedRecipe ? 'active' : ''} ${ok ? 'can' : ''}" data-recipe="${r.id}">
+          <span class="r-icon">${r.icon}</span>
+          <div><b>${r.name}</b><small>${SLOT_LABEL[r.slot]} · <span class="stars">${TIER_STARS(r.tier)}</span> · 🪙${fmt(r.gold)}</small></div>
+          ${ok ? '<span class="r-ready">✓</span>' : ''}
+        </button>`;
       })
-      .join('')}</ul>`;
+      .join('')}</div>`;
 
-  el.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) =>
+  el.querySelectorAll<HTMLButtonElement>('[data-rfilter]').forEach((b) =>
     b.addEventListener('click', () => {
-      synthSel.slot = b.dataset.slot as ItemSlot;
-      rerender();
+      synthFilter = b.dataset.rfilter as ItemSlot | 'all';
+      ctx.rerender();
     }),
   );
-  el.querySelectorAll<HTMLButtonElement>('[data-add]').forEach((b) =>
+  el.querySelectorAll<HTMLButtonElement>('[data-recipe]').forEach((b) =>
     b.addEventListener('click', () => {
-      const [kind, id] = b.dataset.add!.split(':');
-      (kind === 'r' ? synthSel.required : synthSel.optional).push(id);
-      rerender();
+      selectedRecipe = b.dataset.recipe!;
+      catalysts = [];
+      ctx.rerender();
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }),
   );
-  el.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((b) =>
+  el.querySelectorAll<HTMLButtonElement>('[data-cat-add]').forEach((b) =>
     b.addEventListener('click', () => {
-      const [kind, i] = b.dataset.remove!.split(':');
-      (kind === 'r' ? synthSel.required : synthSel.optional).splice(Number(i), 1);
-      rerender();
+      catalysts.push(b.dataset.catAdd!);
+      ctx.rerender();
     }),
   );
-  el.querySelector('#auto-fill')?.addEventListener('click', () => {
-    // completa com os materiais que você tem em maior quantidade
-    while (synthSel.required.length < need) {
-      const best = owned.map((m) => m.id).sort((a, b) => available(state, b) - available(state, a))[0];
-      if (!best || available(state, best) <= 0) break;
-      synthSel.required.push(best);
-    }
-    rerender();
-  });
-  el.querySelector('#do-synth')?.addEventListener('click', async (ev) => {
-    const btn = ev.currentTarget as HTMLButtonElement;
-    btn.disabled = true;
-    btn.textContent = '🧪 Sintetizando…';
-    const result = await act({ type: 'synth', slot: synthSel.slot, required: [...synthSel.required], optional: [...synthSel.optional] });
-    if (result?.type === 'synth') {
-      lastSynth = result.item.uid;
-      synthSel.required = [];
-      synthSel.optional = [];
-    }
-    rerender();
+  el.querySelectorAll<HTMLButtonElement>('[data-cat-del]').forEach((b) =>
+    b.addEventListener('click', () => {
+      catalysts.splice(Number(b.dataset.catDel), 1);
+      ctx.rerender();
+    }),
+  );
+  el.querySelector('#do-craft')?.addEventListener('click', () => {
+    if (!recipe) return;
+    const doCraft = () => {
+      const cats = [...catalysts];
+      if (!checkCraft(ctx.state, recipe, cats).ok) return;
+      const pending = ctx.act({ type: 'synth', recipeId: recipe.id, catalysts: cats });
+      void playCraft(recipe, cats, pending, () => doCraft()).then(() => ctx.rerender());
+      catalysts = [];
+    };
+    doCraft();
   });
 }
 

@@ -4,11 +4,13 @@ import { BALANCE } from '../data/balance';
 import { Battle, elementMult, type BattleEvent } from './combat';
 import { familyWeights, rollKill } from './drops';
 import { createRng } from './rng';
-import { rarityChances, refine, synthesize } from './synthesis';
+import { craft, rarityChances, refine, rollItem, statRange } from './synthesis';
+import { recipeById } from '../data/recipes';
+import { enhance, enhanceInfo } from './enhance';
 import { autoEquip, dismantle, equip, heroBonus } from './items';
 import { heroStats } from './combat';
 import type { Item } from '../data/types';
-import { grantXp, migrate, newGame, offlineProgress, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
+import { grantXp, migrate, newGame, offlineProgress, onKill, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
 
 function simulate(battle: Battle, seconds: number) {
   const events: BattleEvent[] = [];
@@ -36,13 +38,39 @@ describe('drops', () => {
 
 describe('síntese', () => {
   it('pity garante Épico', () => {
-    const res = synthesize('arma', Array(5).fill('metal_t1'), [], 49, () => 0);
+    const res = rollItem(recipeById('facao')!, [], 49, () => 0);
     expect(res.item.rarity).toBe('epico');
     expect(res.pityCounter).toBe(0);
   });
 
-  it('recusa poucos materiais', () => {
-    expect(() => synthesize('arma', ['metal_t1'], [], 0, createRng(1))).toThrow();
+  it('fabrica pela receita: gasta materiais e ouro, item com nome', () => {
+    const s = newGame();
+    s.materials = { metal_t1: 5, tecido_t1: 2 };
+    s.gold = 300;
+    const item = craft(s, 'facao', [], createRng(3));
+    expect(item.name).toBe('Facão de Sucata');
+    expect(item.slot).toBe('arma');
+    expect(s.materials).toEqual({ metal_t1: 1, tecido_t1: 0 });
+    expect(s.gold).toBe(100);
+  });
+
+  it('recusa sem materiais, sem ouro ou sem planta', () => {
+    const s = newGame();
+    expect(() => craft(s, 'facao', [], createRng(1))).toThrow('Materiais');
+    s.materials = { metal_t1: 9, tecido_t1: 9 };
+    expect(() => craft(s, 'facao', [], createRng(1))).toThrow('Ouro');
+    s.gold = 1e6;
+    expect(() => craft(s, 'plasma', [], createRng(1))).toThrow('planta');
+  });
+
+  it('atributos ficam dentro das faixas mostradas', () => {
+    const recipe = recipeById('kevlar')!;
+    for (let seed = 1; seed < 200; seed++) {
+      const { item } = rollItem(recipe, [], 0, createRng(seed));
+      const r = statRange(recipe, item.rarity);
+      expect(item.stats[r.primary]).toBeGreaterThanOrEqual(r.primaryRange[0]);
+      expect(item.stats[r.primary]).toBeLessThanOrEqual(r.primaryRange[1]);
+    }
   });
 });
 
@@ -158,6 +186,7 @@ describe('itens (Fase 2)', () => {
 
   it('opcionais aumentam a chance de raridade alta', () => {
     expect(rarityChances(['essencia_t4', 'essencia_t4']).epico).toBeGreaterThan(rarityChances().epico);
+    expect(() => rarityChances(['metal_t1'])).toThrow();
   });
 
   it('refinar: 3 → 1 do tier seguinte', () => {
@@ -208,5 +237,49 @@ describe('bunker (Fase 3)', () => {
     expect(r.rewards.chest).toBe('ouro');
     expect(r.rewards.items).toHaveLength(2);
     expect(s.items).toHaveLength(2);
+  });
+});
+
+describe('aprimorar (etapa 1)', () => {
+  it('sobe +1 e gasta ouro e material; +10 é o máximo', () => {
+    const s = newGame();
+    s.items.push({ uid: 'x', slot: 'arma', rarity: 'raro', level: 10, stats: { atk: 10 } });
+    s.gold = 1e9;
+    s.materials = { metal_t1: 1000 };
+    const r = enhance(s, 'x', () => 0); // rng 0 → sempre sucesso
+    expect(r).toEqual({ success: true, plus: 1 });
+    for (let i = 0; i < 9; i++) enhance(s, 'x', () => 0);
+    expect(enhanceInfo(s.items[0]).maxed).toBe(true);
+    expect(() => enhance(s, 'x', () => 0)).toThrow('máximo');
+  });
+
+  it('falhar gasta mas não baixa o nível', () => {
+    const s = newGame();
+    s.items.push({ uid: 'x', slot: 'arma', rarity: 'raro', level: 10, stats: { atk: 10 }, plus: 5 });
+    s.gold = 1e9;
+    s.materials = { metal_t1: 1000 };
+    const before = s.gold;
+    const r = enhance(s, 'x', () => 0.99);
+    expect(r).toEqual({ success: false, plus: 5 });
+    expect(s.gold).toBeLessThan(before);
+  });
+
+  it('cada + aumenta 10% dos atributos no herói', () => {
+    const s = newGame();
+    s.items.push({ uid: 'x', slot: 'arma', rarity: 'raro', level: 10, stats: { atk: 20 }, plus: 5 });
+    equip(s, 'bruno', 'x');
+    expect(heroBonus(s, 'bruno').atk).toBe(30);
+  });
+
+  it('plantas: chefe pode dar planta nova; save antigo ganha as iniciais', () => {
+    const old = migrate({ gold: 1 } as never);
+    expect(old.blueprints).toContain('facao');
+    const s = newGame();
+    s.zone = 6;
+    let got = 0;
+    const rng = createRng(5);
+    for (let i = 0; i < 40; i++) if (onKill(s, 'boss', rng).blueprint) got++;
+    expect(got).toBeGreaterThan(0);
+    expect(s.blueprints.length).toBe(4 + got);
   });
 });

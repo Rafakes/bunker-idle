@@ -40,7 +40,13 @@ export interface Item {
   rarity: Rarity;
   level: number;
   element?: Element;
+  /** atributos base (sem aprimoramento) */
   stats: ItemStats;
+  /** receita que o criou (itens antigos não têm) */
+  recipeId?: string;
+  name?: string;
+  /** aprimoramento +0 a +10 (cada + soma 10% dos atributos base) */
+  plus?: number;
 }
 
 export type StatKey = 'atk' | 'def' | 'hp' | 'speed' | 'heal' | 'dropBonus';

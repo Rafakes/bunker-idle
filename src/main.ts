@@ -13,6 +13,7 @@ import { showAccount, toast } from './ui/account';
 import { openModal, closeModal } from './ui/common';
 import { offlineSummaryHtml, renderPanel, type Tab } from './ui/panels';
 import { supabase } from './net/api';
+import { recipeById } from './data/recipes';
 
 const ctrl = new GameController();
 let tab: Tab = 'team';
@@ -25,8 +26,20 @@ const panel = $('panel');
 
 // ───────── Ações ─────────
 
+/** Plantas conhecidas: quando aumentam a lutar (chefe/anômalo), avisa. */
+let knownBlueprints = -1;
+function checkNewBlueprints() {
+  const bps = ctrl.state.blueprints;
+  if (knownBlueprints >= 0 && bps.length > knownBlueprints) {
+    const r = recipeById(bps[bps.length - 1]);
+    if (r) toast(`📜 Planta nova: ${r.icon} ${r.name}!`);
+  }
+  knownBlueprints = bps.length;
+}
+
 async function act(action: Action) {
   const out = await ctrl.act(action);
+  knownBlueprints = ctrl.state.blueprints.length; // plantas vindas de ações (ex.: Bunker) aparecem no baú
   if (!out.ok) toast(out.error);
   rerender();
   return out.ok ? out.result : null;
@@ -151,6 +164,7 @@ function step(deltaMs: number): BattleEvent[] {
   }
   const collected: BattleEvent[] = [];
   ctrl.frame((ev) => collected.push(...ev));
+  if (collected.some((e) => e.type === 'kill')) checkNewBlueprints();
   if (collected.length) {
     refreshHud();
     if (collected.some((e) => e.type === 'kill')) dirty = true;
@@ -177,6 +191,7 @@ new Phaser.Game({
 ctrl.onModeChange = refreshHud;
 ctrl.onResync = () => {
   dirty = true;
+  if (knownBlueprints < 0) knownBlueprints = ctrl.state.blueprints.length;
 };
 ctrl.onOffline = (summary) => {
   openModal(offlineSummaryHtml(summary), (box) => {

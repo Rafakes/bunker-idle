@@ -1,9 +1,10 @@
 import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
-import type { HeroDef, Item, ItemSlot } from '../data/types';
+import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
+import { RECIPES, STARTING_RECIPES } from '../data/recipes';
 import { Battle, type TeamMember } from './combat';
 import { heroBonus } from './items';
-import { rollKill, type DropHero, type KillKind, type KillLoot } from './drops';
+import { rollKill, tierForZone, type DropHero, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
 
 export interface HeroProgress {
@@ -27,6 +28,8 @@ export interface GameState {
   /** heroId → slot → uid do item equipado */
   equipment: Record<string, Partial<Record<ItemSlot, string>>>;
   pity: number;
+  /** receitas (plantas) conhecidas */
+  blueprints: string[];
   lastBunkerDay: string | null;
   lastSeen: number;
   seed: number;
@@ -50,6 +53,7 @@ export function newGame(): GameState {
     items: [],
     equipment: {},
     pity: 0,
+    blueprints: [...STARTING_RECIPES],
     lastBunkerDay: null,
     lastSeen: Date.now(),
     seed: Math.floor(Math.random() * 2 ** 31),
@@ -101,12 +105,30 @@ export function grantXp(state: GameState, amount: number): string[] {
   return leveled;
 }
 
+/**
+ * Dá uma planta nova de tier ≤ maxTier (preferindo a do tier mais alto que falta).
+ * Devolve o id ou null se já conhece todas até esse tier.
+ */
+export function grantBlueprint(state: GameState, maxTier: Tier, rng: Rng): string | null {
+  const unknown = RECIPES.filter((r) => r.tier <= maxTier && !state.blueprints.includes(r.id));
+  if (!unknown.length) return null;
+  const top = Math.max(...unknown.map((r) => r.tier));
+  const pool = unknown.filter((r) => r.tier === top);
+  const pick = pool[Math.floor(rng() * pool.length)];
+  state.blueprints.push(pick.id);
+  return pick.id;
+}
+
 export function onKill(state: GameState, kind: KillKind, rng: Rng) {
   const loot = rollKill(team(state), state.zone, kind, rng);
   applyLoot(state, loot);
+  let blueprint: string | null = null;
+  if (kind !== 'common' && rng() < BALANCE.blueprint[kind]) {
+    blueprint = grantBlueprint(state, Math.min(4, tierForZone(state.zone) + (kind === 'boss' ? 1 : 0)) as Tier, rng);
+  }
   const mult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
   const leveled = grantXp(state, BALANCE.xp.perKill * state.zone * mult);
-  return { loot, leveled };
+  return { loot, leveled, blueprint };
 }
 
 export function onWaveCleared(state: GameState, wasBoss: boolean) {
@@ -260,6 +282,7 @@ export function migrate(old: Partial<GameState>): GameState {
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
   s.items = old.items ?? [];
+  s.blueprints = Array.from(new Set([...STARTING_RECIPES, ...((old.blueprints ?? []) as string[]).filter((id) => RECIPES.some((r) => r.id === id))]));
   s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
   if (s.teamIds.length === 0) s.teamIds = base.teamIds;
   if (s.wave > BALANCE.wavesPerZone) s.wave = 1;
