@@ -116,6 +116,12 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - Cada + dá **+10%** dos atributos base. Custa ouro e material (do tipo do item), gastos mesmo se falhar.
 - Chance: 100% até +3, depois 90 → 30%. **Falhar nunca baixa o nível.**
 
+### Baús e missões diárias ✅ (o molho, etapa 2)
+- **Baús guardados** (até 20): chefe dá sempre um (70% Madeira, 30% Ferro); Anômalo dá Madeira 50% das vezes. Offline não dá baús.
+- Abrir: **Madeira** 3–5 materiais + ouro (10% planta) · **Ferro** 6–9 materiais, 1 Essência, 40% item, 25% planta · **Ouro** 10–14 materiais (alguns do tier acima), 2 Essências, item garantido, 60% planta.
+- **3 missões por dia** (reset 00:00 Brasília), sorteadas de 8 tipos (abater, chefe, anômalos, ouro, fabricar, aprimorar, abrir baús, Bunker). Cada uma dá **Baú de Ferro + ouro**; completar as 3 dá **Baú de Ouro**.
+- Baús e chaves **nunca** se compram nem se trocam — só se ganham a jogar (regra legal).
+
 ## 7. Bunkers (masmorras)
 
 - **1 entrada grátis por dia** (reset às 00:00, horário de Brasília).
