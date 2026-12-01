@@ -1,6 +1,7 @@
 import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
 import { recipeById } from '../data/recipes';
+import { sfx } from '../game/sfx';
 import { closeModal, fmt, itemCard, openModal } from './common';
 import type { ChestTier, Item } from '../data/types';
 
@@ -45,6 +46,7 @@ export function revealChest(title: string, subtitle: string, r: RevealRewards, o
         'click',
         () => {
           btn.classList.add('opening');
+          sfx.chest();
           setTimeout(() => {
             btn.classList.add('opened');
             const list = box.querySelector<HTMLElement>('#chest-rewards')!;

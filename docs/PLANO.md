@@ -128,6 +128,11 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - **Base:** Arsenal (+4% ataque/nível, até 20), Enfermaria (+4% vida/nível, até 20), Rádio (+0,2% de anômalos/nível, até 10), Depósito (+2h offline/nível, até 4). Custo cresce rápido (×1,8 a ×4 por nível).
 - **Ouro:** offline rende **50%** do ouro; treino custa 25 × nível^2,2.
 
+### Sons, juice e Evacuação ✅ (o molho, etapa 4)
+- **Sons** gerados no navegador (Web Audio, sem arquivos): golpe, abate, chefe, baú, forja, nível, falha. Botão 🔊/🔇 no topo (guardado no aparelho).
+- **Juice:** tela treme e pisca quando o chefe cai ("CHEFE DERROTADO!"), flash nos anômalos, "NÍVEL!" com faíscas quando um herói sobe.
+- **🚁 Evacuação** (a partir da zona 10): recomeça na zona 1, zera ouro e níveis; ganha **🎖️ Medalhas = 2 × (zona − 9)^1,5** (zona 13 → 16, zona 20 → 72). Cada medalha: **+2% força e +3% ouro**, para sempre. Fica: itens, ★, Base, heróis recrutados, plantas, materiais, baús e missões.
+
 ## 7. Bunkers (masmorras)
 
 - **1 entrada grátis por dia** (reset às 00:00, horário de Brasília).

@@ -16,6 +16,7 @@ import { supabase } from './net/api';
 import { recipeById } from './data/recipes';
 import { pendingCount, totalChests } from './core/progress';
 import { showDaily } from './ui/daily';
+import { isMuted, setMuted, sfx, unlockAudio } from './game/sfx';
 
 const ctrl = new GameController();
 let tab: Tab = 'team';
@@ -46,6 +47,7 @@ function checkNewChests() {
   const n = totalChests(c);
   if (knownChests >= 0 && n > knownChests) {
     toast(`🎁 Caiu um baú! Abra no botão 🎁`);
+    sfx.drop();
     const b = $('daily-btn');
     b.classList.remove('pop');
     void b.offsetWidth;
@@ -58,7 +60,10 @@ async function act(action: Action) {
   const out = await ctrl.act(action);
   knownChests = totalChests(ctrl.state.chests);
   knownBlueprints = ctrl.state.blueprints.length; // plantas vindas de ações (ex.: Bunker) aparecem no baú
-  if (!out.ok) toast(out.error);
+  if (!out.ok) {
+    toast(out.error);
+    sfx.fail();
+  } else if (['build', 'promote', 'recruit', 'train'].includes(action.type)) sfx.coin();
   rerender();
   return out.ok ? out.result : null;
 }
@@ -168,6 +173,15 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
 $('skip-btn').addEventListener('click', finishBunker);
 $('boss-btn').addEventListener('click', () => void act({ type: 'challengeBoss' }));
 $('net-btn').addEventListener('click', () => void showAccount(ctrl));
+unlockAudio();
+const soundBtn = $('sound-btn');
+const paintSound = () => (soundBtn.textContent = isMuted() ? '🔇' : '🔊');
+paintSound();
+soundBtn.addEventListener('click', () => {
+  setMuted(!isMuted());
+  paintSound();
+  sfx.click();
+});
 $('daily-btn').addEventListener('click', () =>
   showDaily({ state: () => ctrl.state, act, onChange: rerender }),
 );

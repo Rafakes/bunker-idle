@@ -1,6 +1,7 @@
 import { BALANCE } from '../data/balance';
 import { HEROES, STARTING_HEROES } from '../data/heroes';
 import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
+import { emptyPrestige, prestigeGold, prestigeStat, type Prestige } from './prestige';
 import { baseRank, heroRank, isRecruited, levelCap, rankForLevel, RANK_STAT } from './roster';
 import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
@@ -44,6 +45,8 @@ export interface GameState {
   recruited: string[];
   /** níveis das construções da Base */
   camp: Record<BuildingId, number>;
+  /** Evacuação: medalhas e melhor zona da corrida */
+  prestige: Prestige;
   lastBunkerDay: string | null;
   lastSeen: number;
   seed: number;
@@ -72,6 +75,7 @@ export function newGame(): GameState {
     daily: null,
     recruited: [...STARTING_HEROES],
     camp: emptyCamp(),
+    prestige: emptyPrestige(),
     lastBunkerDay: null,
     lastSeen: Date.now(),
     seed: Math.floor(Math.random() * 2 ** 31),
@@ -94,7 +98,8 @@ export function teamWithLevels(state: GameState): TeamMember[] {
 /** Multiplicador de ataque/vida de um herói: ★ de promoção × Base. */
 export function heroMult(state: GameState, def: HeroDef) {
   const r = 1 + RANK_STAT * (heroRank(state, def) - baseRank(def));
-  return { atk: r * campAtk(state), hp: r * campHp(state) };
+  const p = prestigeStat(state);
+  return { atk: r * campAtk(state) * p, hp: r * campHp(state) * p };
 }
 
 /** Equipe vista pelos drops: profissão, nível e bônus da ferramenta. */
@@ -155,6 +160,7 @@ export function grantBlueprint(state: GameState, maxTier: Tier, rng: Rng): strin
 
 export function onKill(state: GameState, kind: KillKind, rng: Rng) {
   const loot = rollKill(team(state), state.zone, kind, rng);
+  loot.gold = Math.round(loot.gold * prestigeGold(state));
   applyLoot(state, loot);
   let blueprint: string | null = null;
   if (kind !== 'common' && rng() < BALANCE.blueprint[kind]) {
@@ -179,6 +185,7 @@ export function onWaveCleared(state: GameState, wasBoss: boolean) {
   if (wasBoss) {
     track(state, 'boss');
     state.zone++;
+    state.prestige.runBest = Math.max(state.prestige.runBest, state.zone);
     state.wave = 1;
     state.farmMode = false;
   } else if (state.farmMode && state.wave >= BALANCE.wavesPerZone - 1) {
@@ -273,7 +280,7 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
     if (l.bunkerKey) keys++;
   }
   applyLoot(state, {
-    gold: Math.round(agg.gold * factor * BALANCE.offlineGoldRate),
+    gold: Math.round(agg.gold * factor * BALANCE.offlineGoldRate * prestigeGold(state)),
     materials: Object.fromEntries(Object.entries(agg.materials).map(([id, n]) => [id, Math.round(n * factor)])),
     bunkerKey: false,
   });
@@ -338,6 +345,8 @@ export function migrate(old: Partial<GameState>): GameState {
   s.chests = { ...emptyChests(), ...(old.chests ?? {}) };
   s.daily = old.daily ?? null;
   s.camp = { ...emptyCamp(), ...(old.camp ?? {}) };
+  s.prestige = { ...emptyPrestige(), ...(old.prestige ?? {}) };
+  s.prestige.runBest = Math.max(s.prestige.runBest, s.zone);
   s.recruited = Array.from(new Set([...STARTING_HEROES, ...((old.recruited ?? []) as string[]).filter((id) => heroDef(id))]));
   // ★ nunca abaixo da raridade nem do que o nível já exige (saves antigos sem ★)
   for (const h of HEROES) {

@@ -3,6 +3,7 @@ import { drawBunkerBackground, drawZoneBackground, GROUND_Y, themeForZone, type 
 import { gridToCanvas, heroFrames, zombieFrames } from '../art/sprites';
 import type { Battle, BattleEvent, ZombieUnit } from '../core/combat';
 import type { Element } from '../data/types';
+import { sfx } from './sfx';
 
 const ELEMENT_COLOR: Record<Element, number> = {
   fogo: 0xff6a3d,
@@ -31,6 +32,7 @@ interface HeroView {
   sprite: Phaser.GameObjects.Sprite;
   lunge: { x: number };
   flashUntil: number;
+  level?: number;
 }
 interface ZombieView {
   sprite: Phaser.GameObjects.Sprite;
@@ -157,6 +159,8 @@ export class BattleScene extends Phaser.Scene {
         s.setTint(0x777777).setTintMode(Phaser.TintModes.MULTIPLY);
         return;
       }
+      if (v.level && h.level > v.level) this.levelUp(i);
+      v.level = h.level;
       const bob = Math.round(Math.sin(time / 260 + i) * 0.8);
       const walking = battle.zombies.length === 0 && battle.reviveIn <= 0;
       const frame = walking ? Math.floor(time / 180) % 2 : 0;
@@ -286,7 +290,21 @@ export class BattleScene extends Phaser.Scene {
         break;
       }
       case 'newWave':
-        if (e.boss) this.flash('⚠ CHEFE ⚠');
+        if (e.boss) {
+          this.flash('⚠ CHEFE ⚠');
+          sfx.bossWarn();
+        }
+        break;
+      case 'kill':
+        if (e.kind === 'boss') {
+          this.cameras.main.shake(400, 0.014);
+          this.cameras.main.flash(180, 255, 230, 140);
+          this.flash('CHEFE DERROTADO!');
+          sfx.boss();
+        } else if (e.kind === 'anomalous') {
+          this.cameras.main.flash(120, 200, 160, 255);
+          sfx.drop();
+        } else sfx.kill();
         break;
       case 'teamWiped':
         this.flash(e.wasBoss ? 'O chefe venceu…' : 'Equipe caiu!');
@@ -302,6 +320,7 @@ export class BattleScene extends Phaser.Scene {
     if (target && time > target.flashUntil + 120) target.flashUntil = time + 50;
     this.floater(tx, GROUND_Y - (target?.boss ? 52 : 40), `${e.amount}`, e.crit ? '#ffe14d' : '#ffffff', e.crit ? 13 : 9);
     if (e.crit) this.cameras.main.shake(90, 0.004);
+    sfx.hit(!!e.crit);
 
     const from = e.from ?? -1;
     const hero = b.heroes[from];
@@ -482,6 +501,14 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(25);
     this.tweens.add({ targets: t, y: y - 16, alpha: 0, duration: 700, onComplete: () => t.destroy() });
+  }
+
+  /** Herói subiu de nível: luz dourada a subir. */
+  private levelUp(i: number) {
+    const x = heroX(i);
+    this.floater(x, GROUND_Y - 50, 'NÍVEL!', '#ffe14d', 9);
+    for (let k = 0; k < 14; k++) this.spawn(x + (Math.random() - 0.5) * 18, GROUND_Y - Math.random() * 10, 0, -40 - Math.random() * 40, 0xffe14d, 0.9, 1, 0);
+    sfx.level();
   }
 
   private flash(text: string) {

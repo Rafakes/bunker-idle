@@ -5,6 +5,8 @@ import { itemStats, STAT_LABEL } from '../core/items';
 import { materialById } from '../data/materials';
 import type { Recipe } from '../data/recipes';
 import type { Item, StatKey } from '../data/types';
+import { sfx } from '../game/sfx';
+import { RARITY_ORDER } from '../data/balance';
 import { closeModal, fmt, itemCard, itemName, openModal, RARITY_LABEL } from './common';
 
 export const FAMILY_ICON: Record<string, string> = { metal: '⚙️', tecido: '🧵', quimicos: '🧪', eletronica: '🔌', essencia: '🔮' };
@@ -51,6 +53,7 @@ export async function playCraft(recipe: Recipe, catalysts: string[], pending: Pr
   const out = box.querySelector<HTMLElement>('#forge-result')!;
   if (!result || result.type !== 'synth') {
     box.querySelector('#bench')!.classList.add('broke');
+    sfx.fail();
     msg.textContent = 'Não foi possível fabricar.';
     out.innerHTML = '<button data-close class="wide">Fechar</button>';
     out.querySelector('[data-close]')!.addEventListener('click', closeModal);
@@ -60,6 +63,7 @@ export async function playCraft(recipe: Recipe, catalysts: string[], pending: Pr
   const item = result.item;
   const forge = box.querySelector<HTMLElement>('#forge')!;
   forge.classList.add('done', `fx-${item.rarity}`);
+  sfx.craft(RARITY_ORDER.indexOf(item.rarity));
   if (item.rarity === 'lendario') vibrate([60, 40, 120, 40, 200]);
   else if (item.rarity === 'epico') vibrate([50, 30, 120]);
   else vibrate(30);
@@ -119,6 +123,8 @@ export function openEnhance(ctx: EnhanceCtx) {
           const [res] = await Promise.all([ctx.run(), sleep(650)]);
           if (res?.type === 'enhance') {
             vibrate(res.success ? 40 : [80, 40, 80]);
+            if (res.success) sfx.craft(Math.min(4, Math.floor(res.plus / 2)));
+            else sfx.fail();
             render(res.success ? 'ok' : 'fail');
           } else render();
         });

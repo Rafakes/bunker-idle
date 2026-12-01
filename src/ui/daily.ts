@@ -3,6 +3,7 @@ import type { Action, ActionResult } from '../core/actions';
 import { CHEST_CAP, CHEST_TIERS, MISSION_TEXT, missionIcon, totalChests } from '../core/progress';
 import type { GameState } from '../core/state';
 import { CHEST_LABEL, revealChest } from './chest';
+import { sfx } from '../game/sfx';
 import { closeModal, fmt, openModal } from './common';
 
 const CHEST_EMOJI = { madeira: '🟫', ferro: '⬜', ouro: '🟨' } as const;
@@ -61,6 +62,7 @@ export function showDaily(ctx: DailyCtx) {
         b.addEventListener('click', async () => {
           b.disabled = true;
           const r = await ctx.act({ type: 'claimMission', id: b.dataset.claim! });
+          if (r) sfx.coin();
           ctx.onChange();
           if (r) showDaily(ctx);
         }),

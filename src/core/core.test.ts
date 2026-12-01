@@ -386,3 +386,34 @@ describe('heróis e Base (etapa 3)', () => {
     expect(s.recruited).not.toContain('mel');
   });
 });
+
+import { evacuate, medalsFor, prestigeGold } from './prestige';
+
+describe('Evacuação (etapa 4)', () => {
+  it('antes da zona 10 não dá; depois zera corrida e guarda o resto', () => {
+    const s = newGame();
+    s.zone = 9;
+    expect(() => evacuate(s)).toThrow('zona 10');
+    s.zone = 13;
+    s.gold = 5000;
+    s.heroes.bruno.level = 50;
+    s.camp.arsenal = 3;
+    s.blueprints.push('besta');
+    const gain = evacuate(s);
+    expect(gain).toBe(medalsFor(13));
+    expect(s.prestige.medals).toBe(gain);
+    expect(s.zone).toBe(1);
+    expect(s.gold).toBe(0);
+    expect(s.heroes.bruno.level).toBe(1);
+    expect(s.camp.arsenal).toBe(3);
+    expect(s.blueprints).toContain('besta');
+    expect(prestigeGold(s)).toBeGreaterThan(1);
+  });
+
+  it('medalhas deixam a equipe mais forte', () => {
+    const a = newGame();
+    const b = newGame();
+    b.prestige.medals = 20;
+    expect(teamPower(teamWithLevels(b))).toBeGreaterThan(teamPower(teamWithLevels(a)));
+  });
+});

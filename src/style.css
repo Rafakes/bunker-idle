@@ -99,7 +99,7 @@ h3 { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; ga
 #install-btn[hidden] { display: none; }
 body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; user-select: none; }
 
-#net-btn { padding: 2px 6px; font-size: 14px; background: var(--panel); border: none; }
+#net-btn, #sound-btn { padding: 2px 6px; font-size: 14px; background: var(--panel); border: none; }
 #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000d; color: #fff; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--gold); z-index: 20; font-weight: 700; max-width: 90vw; text-align: center; }
 #toast[hidden] { display: none; }
 .field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
@@ -212,3 +212,15 @@ button.wide, .recipe, #enh-go { text-transform: none; }
 .b-body .bar i { display: block; height: 100%; background: var(--gold); }
 .b-body .up { color: #7ee787; }
 .building button { text-transform: none; white-space: nowrap; }
+
+/* ── Evacuação (etapa 4) ── */
+.evac { display: flex; flex-direction: column; gap: 6px; padding: 12px; margin-bottom: 12px; border-radius: 10px; border: 2px solid var(--gold); background: linear-gradient(135deg, #2a2440, var(--panel)); }
+.evac-head { display: flex; gap: 10px; align-items: center; }
+.evac-head div { display: flex; flex-direction: column; }
+.evac button { text-transform: none; }
+.evac-fx { position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: #fff; color: #1a1420; pointer-events: none; animation: evacfx 2.6s forwards; }
+.evac-fx span { font-size: 72px; animation: heli 2.6s ease-in forwards; }
+.evac-fx b { font-size: 28px; }
+.evac-fx small { font-size: 18px; }
+@keyframes evacfx { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; background: #fff; } 100% { opacity: 0; background: #000; } }
+@keyframes heli { 0% { transform: translate(-60vw, 20px); } 40% { transform: translate(0, 0); } 70% { transform: translate(0, -6px); } 100% { transform: translate(60vw, -40vh); } }

@@ -82,6 +82,7 @@ export function sanitizeImport(raw: unknown): GameState {
   // Baús e missões só se ganham no servidor: o jogo local entra com poucos baús e sem missões
   s.chests = { madeira: num(s.chests?.madeira, 5), ferro: num(s.chests?.ferro, 2), ouro: 0 };
   s.daily = null;
+  s.prestige = { medals: 0, evacuations: 0, runBest: 1 }; // medalhas só se ganham no servidor
   // ★ só o que o nível já exige; recrutas só da zona alcançada; Base no máximo nível 3
   s.recruited = s.recruited.filter((id) => { const d = HEROES.find((h) => h.id === id); return !!d && (!d.recruit || d.recruit.zone <= s.zone); });
   s.teamIds = s.teamIds.filter((id) => s.recruited.includes(id));
@@ -243,5 +244,6 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'dismantle') return { gold: r.gold };
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };
+  if (r.type === 'evacuate') return { medals: r.medals };
   return {};
 }

@@ -10,6 +10,8 @@ import { equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOT
 import { atLevelCap, heroDef, heroMult, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
 import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo } from '../core/roster';
 import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
+import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
+import { sfx } from '../game/sfx';
 import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, statRange } from '../core/synthesis';
 import { RECIPES, recipeById, type Recipe } from '../data/recipes';
 import { FAMILY_ICON, openEnhance, playCraft } from './craft';
@@ -433,7 +435,18 @@ function renderBunker(el: HTMLElement, { state, startBunker, bunkerRunning }: Pa
 
 function renderCamp(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
+  const p = state.prestige;
+  const best = Math.max(p.runBest, state.zone);
+  const gain = medalsFor(best);
   el.innerHTML = `
+    <div class="evac">
+      <div class="evac-head"><span class="b-icon">🚁</span>
+        <div><b>Evacuação</b> <small class="muted">${p.evacuations ? `feitas: ${p.evacuations}` : ''}</small>
+        <small>🎖️ <b>${p.medals}</b> medalhas · +${Math.round(p.medals * MEDAL_ATK * 100)}% força · +${Math.round(p.medals * MEDAL_GOLD * 100)}% ouro</small></div>
+      </div>
+      <small class="muted">Recomeça na zona 1 com bônus permanente. Mantém itens, ★, Base, heróis, plantas, materiais e baús.</small>
+      <button id="evac-go" class="${gain ? 'gold' : ''}" ${gain ? '' : 'disabled'}>${gain ? `Evacuar → +${gain} 🎖️` : `🔒 Chegue à zona ${EVAC_MIN_ZONE}`}</button>
+    </div>
     <p class="muted">Melhore o bunker: bônus permanentes para toda a equipe.</p>
     <div class="buildings">${BUILDINGS.map((b) => {
       const lv = state.camp[b.id] ?? 0;
@@ -453,8 +466,42 @@ function renderCamp(el: HTMLElement, ctx: PanelCtx) {
       </div>`;
     }).join('')}</div>
     <p class="muted small">Limite offline atual: ${offlineHours(state)}h</p>`;
+  el.querySelector('#evac-go')?.addEventListener('click', () => openEvacuate(ctx, gain, best));
   el.querySelectorAll<HTMLButtonElement>('[data-build]').forEach((b) =>
     b.addEventListener('click', () => void act({ type: 'build', id: b.dataset.build! })),
+  );
+}
+
+function openEvacuate(ctx: PanelCtx, gain: number, best: number) {
+  const s = ctx.state;
+  const after = s.prestige.medals + gain;
+  openModal(
+    `<h2>🚁 Evacuar o bunker?</h2>
+     <p>Você chegou à <b>zona ${best}</b>. O helicóptero leva a equipe de volta ao início, mais forte.</p>
+     <ul class="list">
+       <li><span>🎖️ Medalhas</span><b>${s.prestige.medals} → ${after}</b></li>
+       <li><span>⚔️ Força da equipe</span><b>+${Math.round(after * MEDAL_ATK * 100)}%</b></li>
+       <li><span>🪙 Ouro ganho</span><b>+${Math.round(after * MEDAL_GOLD * 100)}%</b></li>
+     </ul>
+     <h3>Recomeça</h3>
+     <p class="muted small">Zona 1 · ouro 🪙${fmt(s.gold)} → 0 · níveis dos heróis → 1</p>
+     <h3>Fica</h3>
+     <p class="muted small">Itens e aprimoramentos, ★, Base, heróis recrutados, plantas, materiais, baús e missões.</p>
+     <div class="row2"><button id="evac-no">Ainda não</button><button id="evac-yes" class="gold">Evacuar!</button></div>`,
+    (box) => {
+      box.querySelector('#evac-no')?.addEventListener('click', closeModal);
+      box.querySelector('#evac-yes')?.addEventListener('click', async () => {
+        const r = await ctx.act({ type: 'evacuate' });
+        closeModal();
+        if (r?.type !== 'evacuate') return;
+        sfx.evac();
+        const fx = document.createElement('div');
+        fx.className = 'evac-fx';
+        fx.innerHTML = `<span>🚁</span><b>Evacuação!</b><small>+${r.medals} 🎖️</small>`;
+        document.body.append(fx);
+        setTimeout(() => fx.remove(), 2600);
+      });
+    },
   );
 }
 

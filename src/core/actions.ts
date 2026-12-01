@@ -14,6 +14,7 @@ import { ChestError, openChest, type ChestRewards } from './chests';
 import { claimMission, MissionError, track } from './progress';
 import { isRecruited, promote, recruit, RosterError } from './roster';
 import { build, CampError } from './camp';
+import { evacuate, PrestigeError } from './prestige';
 import type { ChestTier } from '../data/types';
 import type { Item } from '../data/types';
 
@@ -25,6 +26,7 @@ export type Action =
   | { type: 'promote'; heroId: string }
   | { type: 'recruit'; heroId: string }
   | { type: 'build'; id: string }
+  | { type: 'evacuate' }
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'train'; heroId: string }
@@ -40,6 +42,7 @@ export type ActionResult =
   | { type: 'enhance'; success: boolean; plus: number }
   | { type: 'openChest'; rewards: ChestRewards }
   | { type: 'claim'; chest: ChestTier; gold: number }
+  | { type: 'evacuate'; medals: number }
   | { type: 'dismantle'; gold: number; materials: Record<string, number> }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
@@ -48,7 +51,7 @@ export type ActionResult =
 export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
-export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build']);
+export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build', 'evacuate']);
 
 export class ActionError extends Error {}
 
@@ -90,6 +93,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'recruit', heroId: str('heroId') };
     case 'build':
       return { type: 'build', id: str('id') };
+    case 'evacuate':
+      return { type: 'evacuate' };
     case 'equip':
       return { type: 'equip', heroId: str('heroId'), uid: str('uid') };
     case 'unequip':
@@ -164,6 +169,13 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
       if (atLevelCap(state, action.heroId)) fail('Nível máximo — promova o herói ★');
       if (!trainHero(state, action.heroId)) fail('Ouro insuficiente');
       return { type: 'ok' };
+    case 'evacuate':
+      try {
+        return { type: 'evacuate', medals: evacuate(state) };
+      } catch (e) {
+        if (e instanceof PrestigeError) fail(e.message);
+        throw e;
+      }
     case 'promote':
     case 'recruit':
     case 'build':
