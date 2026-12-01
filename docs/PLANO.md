@@ -103,23 +103,18 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 
 ---
 
-## 6. Síntese (crafting aleatório)
+## 6. Síntese com receitas (Oficina) ✅
 
-1. O jogador escolhe uma **receita base** (slot): Arma, Armadura, Acessório ou Ferramenta.
-2. Coloca os materiais exigidos + até **2 materiais opcionais**.
-3. Sai um **item aleatório** daquele slot.
+- **16 plantas** (4 tipos de item × 4 tiers). As 4 de tier 1 vêm conhecidas; as outras caem de **chefes (25%)**, **anômalos (5%)** e **baús do Bunker** (ferro 35%, ouro garantido). Coleção: "Plantas 4/16".
+- Cada receita tem **materiais + ouro** (200 / 1.500 / 8.000 / 30.000) e fabrica um item com nome (ex.: *Facão de Sucata*).
+- A sorte decide só a **raridade** e o valor dentro de **faixas mostradas antes** (tabela por raridade).
+- **Catalisadores**: até 2 Essências aumentam a chance de raridade alta.
+- **Pity**: 50 fabricações sem Épico → Épico garantido.
+- **Animação**: materiais voam para a bancada, faíscas, flash da cor da raridade, carta vira; vibração em Épico/Lendário.
 
-**O que os materiais influenciam:**
-- **Tier** dos materiais → nível/força do item.
-- **Tipo** do material → atributo principal (Metal = defesa, Químicos = cura, Eletrônica = velocidade…).
-- **Essência elemental** → elemento do item.
-- **Opcionais** → aumentam a chance de raridade alta.
-
-**Raridade do item:** Comum 60% · Incomum 25% · Raro 11% · Épico 3,5% · Lendário 0,5% (valores iniciais, a balancear).
-
-**Proteção (pity):** a cada 50 sínteses sem Épico, a próxima é Épico garantido. As probabilidades ficam **sempre visíveis** no tela.
-
----
+### Aprimorar itens (+1 a +10) ✅
+- Cada + dá **+10%** dos atributos base. Custa ouro e material (do tipo do item), gastos mesmo se falhar.
+- Chance: 100% até +3, depois 90 → 30%. **Falhar nunca baixa o nível.**
 
 ## 7. Bunkers (masmorras)
 
