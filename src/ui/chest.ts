@@ -3,7 +3,7 @@ import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
 import { recipeById } from '../data/recipes';
 import { sfx } from '../game/sfx';
-import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
+import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, openModal, PROF_LABEL, tierBadge } from './common';
 import { HEROES } from '../data/heroes';
 import { heroPortrait } from '../art/sprites';
 import { SLOT_LABEL } from '../core/items';
@@ -125,12 +125,14 @@ function revealSpecial(cls: string, label: string, title: string, prize: string,
 /** Prêmio de herói com a cor e o brilho da raridade. */
 export function heroPrize(r: HeroChestResult) {
   const h = HEROES.find((x) => x.id === r.heroId)!;
-  const head = `<span class="rarity-badge t-${h.rarity}">${RARITY_LABEL[h.rarity]}</span>
+  const head = `${tierBadge(h.rarity, true)}
     <div class="hero-glow g-${h.rarity}"><img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84"></div>`;
   return r.isNew
     ? `<b class="new-tag">NOVO HERÓI!</b>${head}
        <b>${h.name}</b><small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} · 🔧 ${PROF_LABEL[h.profession]}</small>
-       <small>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp} · ✨ ${h.skill}</small>`
+       <small>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp} · ✨ ${h.skill.name}</small>
+       <small class="muted">${h.skill.text}</small>
+       ${h.passives.map((p) => `<small class="passive-line">◆ <b>${p.name}</b> — ${p.text}</small>`).join('')}`
     : `${head}<b>${h.name} repetido</b><b class="frag-tag">🧩 +${r.fragments} fragmentos</b>
        <small class="muted">Fragmentos são usados para promover ★ este herói.</small>`;
 }

@@ -15,7 +15,52 @@ export interface HeroDef {
   rarity: Rarity;
   baseHp: number;
   baseAtk: number;
-  skill: string;
+  /** segundos entre ataques básicos */
+  atkSpeed: number;
+  /** chance de crítico (0–1) e multiplicador */
+  crit: number;
+  critMult: number;
+  /** chance de esquivar golpe de zumbi (0–1) */
+  dodge: number;
+  /** defesa base (soma com a dos itens) */
+  baseDef: number;
+  skill: HeroSkill;
+  passives: HeroPassive[];
+}
+
+export type SkillKind = 'taunt' | 'snipe' | 'volley' | 'heal' | 'healAll' | 'turret' | 'mark' | 'stunHit' | 'barrage';
+
+/** Habilidade ativa, única de cada herói. */
+export interface HeroSkill {
+  name: string;
+  text: string;
+  kind: SkillKind;
+  /** recarga em segundos */
+  cd: number;
+  mult?: number;
+  dur?: number;
+  /** taunt: redução de dano da equipe */
+  reduce?: number;
+  /** atordoar (s) */
+  stun?: number;
+  /** queimadura: fração do ataque por segundo (dura `dur`) */
+  burn?: number;
+  /** cura: fração da vida máxima do alvo */
+  pct?: number;
+  hits?: number;
+  aoe?: boolean;
+  target?: 'front' | 'weakest';
+}
+
+export type PassiveId =
+  | 'reflect' | 'critBurn' | 'chain' | 'teamRegen' | 'burnAttackers' | 'execute'
+  | 'trueSight' | 'teamReduce' | 'poisonHits' | 'rebirth' | 'burnHits' | 'teamAtk' | 'unshakable';
+
+export interface HeroPassive {
+  id: PassiveId;
+  name: string;
+  text: string;
+  value?: number;
 }
 
 export interface ZombieDef {

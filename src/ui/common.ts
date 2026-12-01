@@ -15,6 +15,10 @@ export const ELEMENT_ICON: Record<string, string> = { fogo: '🔥', gelo: '❄�
 export const RARITY_LABEL: Record<Rarity, string> = {
   comum: 'Comum', incomum: 'Incomum', raro: 'Raro', epico: 'Épico', lendario: 'Lendário',
 };
+/** Tier dos heróis (a raridade interna continua comum…lendario). */
+export const TIER_LABEL: Record<Rarity, string> = { comum: 'C', incomum: 'B', raro: 'A', epico: 'S', lendario: 'SS' };
+export const tierBadge = (r: Rarity, big = false) => `<span class="tier tier-${r} ${big ? 'big' : ''}">${TIER_LABEL[r]}</span>`;
+
 export const FAMILY_LABEL: Record<string, string> = {
   metal: '⚙️ Metal', tecido: '🧵 Tecido', quimicos: '🧪 Químicos', eletronica: '🔌 Eletrônica', essencia: '🔮 Essência',
 };

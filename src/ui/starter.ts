@@ -14,7 +14,7 @@ export function showStarter(open: () => Promise<HeroChestResult | null>) {
        <span class="chest-label">Baú do Sobrevivente</span>
        <small>Toque para abrir</small>
      </button>
-     <p class="muted small odds">Comum 75% · <span class="t-incomum">Incomum 25%</span></p>
+     <p class="muted small odds">Tier <b class="t-comum">C</b> 75% · Tier <b class="t-incomum">B</b> 25%</p>
      <div id="starter-prize" hidden></div>`,
     (box) => {
       if (box.parentElement) box.parentElement.onclick = null; // não fecha tocando fora

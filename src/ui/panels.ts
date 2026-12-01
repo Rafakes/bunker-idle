@@ -21,7 +21,7 @@ import { RECIPES, recipeById, type Recipe } from '../data/recipes';
 import { openEnhance, playCraft } from './craft';
 import { enhanceInfo } from '../core/enhance';
 import { CHEST_LABEL, revealChest, revealHero, revealRecipe } from './chest';
-import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, itemName, openModal, PROF_LABEL, RARITY_LABEL } from './common';
+import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, itemName, openModal, PROF_LABEL, RARITY_LABEL, tierBadge } from './common';
 
 export type Tab = 'team' | 'forge' | 'chests' | 'bunker' | 'camp';
 export type ForgeSub = 'synth' | 'items' | 'materials';
@@ -36,6 +36,8 @@ export interface PanelCtx {
   bunkerRunning: () => boolean;
 }
 
+const TIER_ORDER = ['comum', 'incomum', 'raro', 'epico', 'lendario'];
+
 export let forgeSub: ForgeSub = 'synth';
 export const setForgeSub = (s: ForgeSub) => (forgeSub = s);
 
@@ -45,12 +47,12 @@ export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
 
 /** O que cada classe faz, em poucas palavras. */
 export const ROLE: Record<string, { icon: string; short: string; text: string }> = {
-  guarda: { icon: '🛡️', short: 'Tanque', text: 'Aguenta pancada. Barricada: os zumbis só batem nele e a equipe toma 30% menos dano.' },
-  batedor: { icon: '💨', short: 'Rápido', text: 'Ataca muito rápido. Emboscada: golpe duplo e o alvo toma +25% de dano.' },
-  incendiario: { icon: '🔥', short: 'Área', text: 'Coquetel: acerta TODOS os zumbis com dano dobrado.' },
-  engenheiro: { icon: '🔧', short: 'Torreta', text: 'Monta uma torreta que atira sozinha por 10 s.' },
-  atirador: { icon: '🎯', short: 'Dano', text: 'Muito dano num alvo. A cada 5 tiros, um tiro triplo. Frágil: melhor atrás.' },
-  medico: { icon: '➕', short: 'Cura', text: 'Cura o mais ferido e tira veneno. Acerta Sombrios invisíveis. Melhor no fim da fila.' },
+  guarda: { icon: '🛡️', short: 'Tanque', text: 'Aguenta pancada e protege a equipe. Melhor na frente.' },
+  batedor: { icon: '💨', short: 'Rápido', text: 'Ataca muito rápido e esquiva bem.' },
+  incendiario: { icon: '🔥', short: 'Área', text: 'Dano em área: acerta vários zumbis de uma vez.' },
+  engenheiro: { icon: '🔧', short: 'Torreta', text: 'Monta torretas que atiram sozinhas.' },
+  atirador: { icon: '🎯', short: 'Dano', text: 'Muito dano num alvo e críticos fortes. Frágil: melhor atrás.' },
+  medico: { icon: '➕', short: 'Cura', text: 'Cura a equipe e acerta Sombrios invisíveis. Melhor no fim da fila.' },
 };
 const EL_NAME: Record<string, string> = { fogo: 'Fogo', gelo: 'Gelo', toxico: 'Tóxico', eletrico: 'Elétrico', sombra: 'Sombra' };
 const FIND: Record<string, string> = { mecanico: 'Metal', costureiro: 'Tecido', farmaceutico: 'Químicos', eletricista: 'Eletrônica', ocultista: 'Essência', saqueador: 'Ouro' };
@@ -91,7 +93,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   ].map(([t, ok]) => `<span class="${ok ? 'ok' : 'no'}">${t} ${ok ? '✓' : '✗'}</span>`).join('');
 
   const grid = owned
-    .sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)))
+    .sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)) || TIER_ORDER.indexOf(b.rarity) - TIER_ORDER.indexOf(a.rarity))
     .map((h) => {
       const p = state.heroes[h.id] ?? { level: 1, xp: 0 };
       const rank = heroRank(state, h);
@@ -102,6 +104,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       return `<button class="hero-tile r-${h.rarity} ${inTeam ? 'in-team' : ''}" data-hero="${h.id}">
         ${inTeam ? '' : '<i class="tag-team bench">RESERVA</i>'}
         ${canTrain ? `<i class="tag-up">${icon('up', 14)}</i>` : capped && rank < MAX_RANK ? '<i class="tag-star">★</i>' : ''}
+        <i class="tile-tier">${tierBadge(h.rarity)}</i>
         <div class="glow g-${h.rarity}"><img class="portrait" src="${heroPortrait(h.id)}" alt="" width="56" height="60"></div>
         <b>${h.name}</b>
         <small>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short} · Nv ${p.level} · ${ELEMENT_ICON[h.element]}</small>
@@ -125,7 +128,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
     ${locked.length ? `<div class="section-head"><h2>📖 Coleção <small>${owned.length}/${HEROES.length}</small></h2></div>
     <p class="hint">Novos heróis saem de ${chestIcon('heroi', 16)} baús de herói. Repetidos viram 🧩 fragmentos.</p>
     <div class="collection">${locked.map((h) => `<div class="locked-hero r-${h.rarity}" title="${h.name}">
-      <img class="portrait silhouette" src="${heroPortrait(h.id)}" alt="" width="40" height="42"><small>${RARITY_LABEL[h.rarity]}</small></div>`).join('')}</div>` : ''}`;
+      <img class="portrait silhouette" src="${heroPortrait(h.id)}" alt="" width="40" height="42">${tierBadge(h.rarity)}</div>`).join('')}</div>` : ''}`;
 
   el.querySelector('#auto-equip')?.addEventListener('click', () => void act({ type: 'autoEquip' }));
   el.querySelector('#auto-form')?.addEventListener('click', async () => {
@@ -161,11 +164,16 @@ export function openHero(ctx: PanelCtx, heroId: string) {
     `<div class="sheet-head">
        <div class="glow big g-${h.rarity}"><img class="portrait" src="${heroPortrait(h.id)}" alt="" width="84" height="90"></div>
        <div class="sheet-info">
-         <span class="rarity-badge t-${h.rarity}">${RARITY_LABEL[h.rarity]}</span>
-         <h2>${h.name}</h2>
+         <h2>${tierBadge(h.rarity, true)} ${h.name}</h2>
          <small>${ROLE[h.heroClass].icon} ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${EL_NAME[h.element]}</small>
          ${rank ? stars(rank, 'md') : ''}${frags ? ` <i class="frags">🧩 ${frags}</i>` : ''}
        </div>
+     </div>
+     <div class="skill-box">
+       <div class="skill-head"><b>✨ ${h.skill.name}</b><small>a cada ${h.skill.cd} s</small></div>
+       <p>${h.skill.text}</p>
+       ${h.passives.map((ps) => `<p class="passive-line">◆ <b>${ps.name}</b> — ${ps.text}</p>`).join('')}
+       ${h.passives.length ? '' : '<p class="muted small">Sem passivas — heróis de tier B ou maior têm.</p>'}
      </div>
      <div class="explain">
        <p><b>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short}</b> — ${ROLE[h.heroClass].text}</p>
@@ -179,6 +187,9 @@ export function openHero(ctx: PanelCtx, heroId: string) {
        <span>${icon('sword', 18, RARITY_TINT.comum)}<b>${st.atk}</b><small>Ataque</small></span>
        <span>${icon('heart', 18)}<b>${fmt(st.maxHp)}</b><small>Vida</small></span>
        <span>${icon('shield', 18, RARITY_TINT.raro)}<b>${Math.round(st.armor * 100)}%</b><small>Defesa</small></span>
+       <span>💨<b>${st.aps.toFixed(1).replace('.', ',')}</b><small>Ataques/s</small></span>
+       <span>💥<b>${Math.round(st.crit * 100)}%</b><small>Crítico ×${String(st.critMult).replace('.', ',')}</small></span>
+       <span>🌀<b>${Math.round(st.dodge * 100)}%</b><small>Esquiva</small></span>
      </div>
      <div class="lvl-row"><b>Nv ${p.level}<small>/${cap}</small></b><div class="xp big"><i style="width:${xpPct}%"></i></div></div>
      <h3>Equipamento</h3>

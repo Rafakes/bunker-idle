@@ -21,7 +21,7 @@ export interface HeroProgress {
 }
 
 export interface GameState {
-  version: 3;
+  version: 4;
   gold: number;
   credits: number; // só via compra — no protótipo fica sempre 0
   bunkerKeys: number;
@@ -68,7 +68,7 @@ const SAVE_KEY = 'bunker-idle-save';
 
 export function newGame(): GameState {
   return {
-    version: 3,
+    version: 4,
     gold: 0,
     credits: 0,
     bunkerKeys: 0,
@@ -368,12 +368,12 @@ export function load(): GameState {
 }
 
 /** Versão do save. Saves anteriores à 3 recomeçam do zero (ritmo novo do jogo). */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4; // 4: tiers C–SS com stats e habilidades próprias (recomeço)
 
 export function migrate(old: Partial<GameState> & { version?: number }): GameState {
   const base = newGame();
   if ((old.version ?? 1) < SAVE_VERSION) return base;
-  const s = { ...base, ...old, version: SAVE_VERSION as 3 };
+  const s = { ...base, ...old, version: SAVE_VERSION as 4 };
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
   s.goal = old.goal ?? 0;

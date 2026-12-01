@@ -363,6 +363,10 @@ export class BattleScene extends Phaser.Scene {
     const v = this.heroViews[e.index];
     if (v && time > v.flashUntil + 150) v.flashUntil = time + 70;
     const x = heroX(e.index);
+    if (e.dodge) {
+      this.floater(x, GROUND_Y - 40, 'Esquiva', '#9be7ff', 8);
+      return;
+    }
     this.floater(x, GROUND_Y - 40, `${e.amount}`, '#ff8080', 9);
     if (e.from !== undefined) {
       const z = this.zombieViews.get(e.from);
@@ -457,7 +461,7 @@ export class BattleScene extends Phaser.Scene {
     b.heroes.forEach((h, i) => {
       if (!h.alive) return;
       const x = heroX(i);
-      if (b.barricadeFor > 0 && h.def.heroClass === 'guarda') {
+      if (b.barricadeFor > 0 && b.tauntBy === i) {
         o.lineStyle(1, 0xf5b82e, 0.6 + Math.sin(time / 90) * 0.3).strokeRect(x - 15, GROUND_Y - 38, 30, 40);
       }
       if (h.stunnedFor > 0) {
@@ -481,6 +485,13 @@ export class BattleScene extends Phaser.Scene {
         if (z.magics[1]) o.fillStyle(ELEMENT_COLOR[z.magics[1]]).fillRect(x - 1, top + 2, 2, 2);
       }
       if (z.markedFor > 0) o.fillStyle(0xff3b3b).fillTriangle(x - 3, top - 8, x + 3, top - 8, x, top - 4);
+      if (z.stunnedFor > 0) {
+        for (let k = 0; k < 3; k++) {
+          const a = time / 200 + (k * Math.PI * 2) / 3;
+          o.fillStyle(0xffe14d).fillRect(Math.round(x + Math.cos(a) * 8), Math.round(top - 4 + Math.sin(a) * 2), 2, 2);
+        }
+      }
+      if (z.dot && Math.random() < 0.3) this.spawn(x - 4 + Math.random() * 8, GROUND_Y - 10 - Math.random() * 16, 0, -20, Math.random() < 0.5 ? 0xff7a2f : 0xb6e83a, 0.4);
       this.hpBar(x, top - (v.boss ? 6 : 0), v.boss ? 36 : 20, z.hp / z.maxHp, 0xe5484d);
     });
 

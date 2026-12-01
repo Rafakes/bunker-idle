@@ -5,7 +5,7 @@ export const BALANCE = {
   wavesPerZone: 10,
   /** no farm depois de perder para o chefe: tenta de novo após estas ondas */
   autoBossAfter: 4,
-  zombieHpGrowth: 1.38, // por zona
+  zombieHpGrowth: 1.41, // por zona
   baseMaterialDropChance: 0.35, // por zumbi
   professionBonus: 0.5, // +50% de peso para a família da profissão
   goldPerKill: 2,

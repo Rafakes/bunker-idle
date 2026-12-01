@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/balance';
-import type { Element, HeroClass, HeroDef, ItemStats, ZombieDef } from '../data/types';
+import type { Element, HeroDef, ItemStats, PassiveId, ZombieDef } from '../data/types';
 import { STRONG_AGAINST, ZOMBIES } from '../data/zombies';
 import type { KillKind } from './drops';
 import type { Rng } from './rng';
@@ -12,15 +12,10 @@ import type { Rng } from './rng';
 
 const C = BALANCE.combat;
 
-const ATTACK_INTERVAL: Record<HeroClass, number> = {
-  guarda: 1.2, atirador: 1.3, incendiario: 1.1, medico: 1.2, engenheiro: 1.0, batedor: 0.7,
-};
-const SKILL_COOLDOWN: Record<HeroClass, number> = {
-  guarda: 8, atirador: 0, incendiario: 6, medico: 5, engenheiro: 10, batedor: 7,
-};
-
 /** Segunda magia dos chefes, por zona. */
 const BOSS_SECOND_MAGIC: Element[] = ['gelo', 'toxico', 'eletrico', 'sombra', 'fogo'];
+
+const passive = (def: HeroDef, id: PassiveId) => def.passives.find((p) => p.id === id);
 
 export interface HeroUnit {
   def: HeroDef;
@@ -32,6 +27,9 @@ export interface HeroUnit {
   armor: number;
   speedMult: number;
   regen: number;
+  crit: number;
+  critMult: number;
+  dodge: number;
   alive: boolean;
   attackTimer: number;
   skillTimer: number;
@@ -39,6 +37,8 @@ export interface HeroUnit {
   slowedFor: number;
   stunnedFor: number;
   poison: { dps: number; left: number } | null;
+  /** Renascer (Fênix): já usou nesta onda */
+  reborn: boolean;
 }
 
 export interface ZombieUnit {
@@ -55,11 +55,14 @@ export interface ZombieUnit {
   invisibleFor: number;
   invisibleTimer: number;
   markedFor: number;
+  stunnedFor: number;
+  /** queimadura/veneno causado pelos heróis */
+  dot: { dps: number; left: number } | null;
 }
 
 export type BattleEvent =
   /** from: índice do herói (alvo zumbi) ou id do zumbi (alvo herói); turret = veio da torreta */
-  | { type: 'damage'; target: 'hero' | 'zombie'; index: number; amount: number; crit?: boolean; from?: number; turret?: boolean }
+  | { type: 'damage'; target: 'hero' | 'zombie'; index: number; amount: number; crit?: boolean; from?: number; turret?: boolean; dodge?: boolean }
   | { type: 'heal'; index: number; amount: number }
   | { type: 'skill'; index: number; name: string }
   | { type: 'magic'; zombieId: number; name: string }
@@ -96,18 +99,32 @@ export interface BattleOptions {
 
 export function heroStats(def: HeroDef, level: number, bonus: ItemStats = {}, m: StatMult = { atk: 1, hp: 1 }) {
   const mult = 1 + C.heroLevelGrowth * (level - 1);
-  const d = bonus.def ?? 0;
+  const d = (bonus.def ?? 0) + def.baseDef;
   return {
     maxHp: Math.round((def.baseHp * mult + (bonus.hp ?? 0)) * m.hp),
     atk: Math.round((def.baseAtk * mult + (bonus.atk ?? 0)) * m.atk * 10) / 10,
     armor: d / (d + 100),
     speedMult: 1 + (bonus.speed ?? 0) / 100,
     regen: bonus.heal ?? 0,
+    crit: def.crit,
+    critMult: def.critMult,
+    dodge: def.dodge,
+    /** ataques por segundo (para mostrar) */
+    aps: (1 + (bonus.speed ?? 0) / 100) / def.atkSpeed,
   };
 }
 
 export function elementMult(attacker: Element, defender: Element) {
   return STRONG_AGAINST[attacker] === defender ? C.elementBonus : 1;
+}
+
+interface HitOpts {
+  crit?: boolean;
+  turret?: boolean;
+  /** nunca erra invisíveis */
+  sure?: boolean;
+  /** golpe que já veio de uma cadeia/reflexo (não encadeia de novo) */
+  echo?: boolean;
 }
 
 export class Battle {
@@ -116,10 +133,16 @@ export class Battle {
   zone: number;
   wave: number;
   events: BattleEvent[] = [];
-  /** Buffs de equipe */
+  /** Provocação (Barricada & cia): quem puxa, quanto tempo e quanto reduz */
   barricadeFor = 0;
+  tauntBy = -1;
+  tauntReduce = 0;
+  /** Torreta: de quem, por quanto tempo, força e se acerta todos */
   turretFor = 0;
   turretTimer = 0;
+  turretOwner = -1;
+  turretMult = 0;
+  turretAoe = false;
   reviveIn = 0;
   /** Bunker: sala atual (1…), se terminou e como. */
   room = 1;
@@ -144,9 +167,10 @@ export class Battle {
     this.heroes = opts.team.map(({ def, level, bonus, mult }) => {
       const s = heroStats(def, level, bonus, mult);
       return {
-        def, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, armor: s.armor, speedMult: s.speedMult, regen: s.regen, alive: true,
-        attackTimer: this.rng() * 0.5, skillTimer: SKILL_COOLDOWN[def.heroClass] * 0.5,
-        attackCount: 0, slowedFor: 0, stunnedFor: 0, poison: null,
+        def, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, armor: s.armor, speedMult: s.speedMult, regen: s.regen,
+        crit: s.crit, critMult: s.critMult, dodge: s.dodge, alive: true,
+        attackTimer: this.rng() * 0.5, skillTimer: def.skill.cd * 0.5,
+        attackCount: 0, slowedFor: 0, stunnedFor: 0, poison: null, reborn: false,
       };
     });
     this.spawnWave();
@@ -168,6 +192,7 @@ export class Battle {
     const hpScale = BALANCE.zombieHpGrowth ** (this.zone - 1) * (1 + C.waveHpGrowth * (this.wave - 1)) * (C.earlyHp[this.zone - 1] ?? 1);
     const atkScale = C.zombieAtkGrowth ** (this.zone - 1) * (C.earlyAtk[this.zone - 1] ?? 1);
     this.zombies = [];
+    for (const h of this.heroes) h.reborn = false;
     for (let i = 0; i < C.zombiesPerWave; i++) {
       const def = ZOMBIES[Math.floor(this.rng() * ZOMBIES.length)];
       const isBoss = boss && i === 0;
@@ -185,7 +210,7 @@ export class Battle {
         id: this.nextId++, def, kind, magics, hp: maxHp, maxHp,
         atk: Math.round(def.atk * atkScale * atkMult * 10) / 10, alive: true,
         attackTimer: 0.8 + this.rng() * 0.6, attackCount: 0,
-        invisibleFor: 0, invisibleTimer: 3 + this.rng() * 3, markedFor: 0,
+        invisibleFor: 0, invisibleTimer: 3 + this.rng() * 3, markedFor: 0, stunnedFor: 0, dot: null,
       });
     }
     this.events.push({ type: 'newWave', boss });
@@ -200,7 +225,6 @@ export class Battle {
   /**
    * Avança a simulação. Usa sempre passos fixos de 100 ms (o resto fica guardado),
    * por isso o mesmo seed dá exatamente o mesmo resultado, seja qual for o FPS.
-   * É isto que permite calcular o Bunker de uma vez e depois "reproduzir" a luta.
    */
   tick(dt: number) {
     this.accMs += Math.round(Math.min(dt, 1) * 1000);
@@ -219,8 +243,13 @@ export class Battle {
     return this.zombies.filter((z) => z.alive);
   }
 
+  /** Soma de uma passiva de equipe entre os heróis vivos. */
+  private teamBonus(id: PassiveId) {
+    return this.heroes.reduce((s, h) => s + (h.alive ? passive(h.def, id)?.value ?? 0 : 0), 0);
+  }
+
   private step(dt: number) {
-    if (!this.heroes.length) return; // sem heróis (antes da escolha inicial): nada acontece
+    if (!this.heroes.length) return; // sem heróis (antes do baú inicial): nada acontece
     if (this.reviveIn > 0) {
       this.reviveIn -= dt;
       if (this.reviveIn <= 0) this.reviveAll();
@@ -263,7 +292,7 @@ export class Battle {
 
   private reviveAll() {
     for (const h of this.heroes) {
-      Object.assign(h, { alive: true, hp: h.maxHp, slowedFor: 0, stunnedFor: 0, poison: null });
+      Object.assign(h, { alive: true, hp: h.maxHp, slowedFor: 0, stunnedFor: 0, poison: null, reborn: false });
     }
     this.barricadeFor = 0;
     this.turretFor = 0;
@@ -281,7 +310,8 @@ export class Battle {
       if (h.poison.left <= 0) h.poison = null;
       if (!h.alive) return;
     }
-    if (h.regen > 0) h.hp = Math.min(h.maxHp, h.hp + h.regen * dt);
+    const regen = h.regen + h.maxHp * this.teamBonus('teamRegen');
+    if (regen > 0) h.hp = Math.min(h.maxHp, h.hp + regen * dt);
     h.slowedFor = Math.max(0, h.slowedFor - dt);
     if (h.stunnedFor > 0) {
       h.stunnedFor -= dt;
@@ -289,75 +319,103 @@ export class Battle {
     }
     if (this.aliveZombies().length === 0) return;
 
-    // Habilidade ativa
-    const cd = SKILL_COOLDOWN[h.def.heroClass];
-    if (cd > 0) {
-      h.skillTimer += dt;
-      if (h.skillTimer >= cd && this.useSkill(h, i)) h.skillTimer = 0;
-    }
+    // Habilidade ativa (única de cada herói)
+    h.skillTimer += dt;
+    if (h.skillTimer >= h.def.skill.cd && this.useSkill(h, i)) h.skillTimer = 0;
 
     // Ataque básico
     h.attackTimer += (dt * h.speedMult) / (h.slowedFor > 0 ? 1.5 : 1);
-    if (h.attackTimer >= ATTACK_INTERVAL[h.def.heroClass]) {
+    if (h.attackTimer >= h.def.atkSpeed) {
       h.attackTimer = 0;
       h.attackCount++;
       const target = this.frontZombie();
       if (!target) return;
-      let mult = 1;
-      let crit = false;
-      if (h.def.heroClass === 'atirador' && h.attackCount % 5 === 0) {
-        mult = 3;
-        crit = true;
-        this.events.push({ type: 'skill', index: i, name: h.def.skill });
-      }
-      this.hitZombie(target, h.atk * mult, h, crit);
+      const crit = h.crit > 0 && this.rng() < h.crit;
+      this.hitZombie(target, h.atk * (crit ? h.critMult : 1), h, { crit });
     }
   }
 
   private useSkill(h: HeroUnit, i: number): boolean {
-    switch (h.def.heroClass) {
-      case 'guarda':
-        this.barricadeFor = 4;
+    const s = h.def.skill;
+    const mult = s.mult ?? 1;
+    const front = this.frontZombie();
+    switch (s.kind) {
+      case 'taunt':
+        this.barricadeFor = s.dur ?? 4;
+        this.tauntBy = i;
+        this.tauntReduce = s.reduce ?? 0.3;
+        if (s.stun) for (const z of this.aliveZombies()) z.stunnedFor = Math.max(z.stunnedFor, s.stun);
         break;
-      case 'incendiario':
-        for (const z of this.aliveZombies()) this.hitZombie(z, h.atk * 2, h);
+      case 'snipe': {
+        const t = s.target === 'weakest' ? [...this.aliveZombies()].sort((a, b) => a.hp - b.hp)[0] : front;
+        if (!t) return false;
+        this.hitZombie(t, h.atk * mult, h, { crit: true, sure: s.target === 'weakest' });
         break;
-      case 'medico': {
+      }
+      case 'volley':
+        for (const z of this.aliveZombies()) {
+          this.hitZombie(z, h.atk * mult, h);
+          if (s.burn && z.alive) this.addDot(z, h.atk * s.burn, s.dur ?? 3);
+        }
+        break;
+      case 'heal': {
         const hurt = this.aliveHeroes().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (!hurt || hurt.hp >= hurt.maxHp) return false; // guarda a cura
-        const amount = Math.round(h.atk * 3 + hurt.maxHp * 0.1);
-        hurt.hp = Math.min(hurt.maxHp, hurt.hp + amount);
-        hurt.poison = null;
-        this.events.push({ type: 'heal', index: this.heroes.indexOf(hurt), amount });
+        this.healHero(hurt, h.atk * mult + hurt.maxHp * (s.pct ?? 0.1));
         break;
       }
-      case 'engenheiro':
-        this.turretFor = 10;
+      case 'healAll': {
+        const team = this.aliveHeroes();
+        if (team.every((x) => x.hp >= x.maxHp && !x.poison)) return false;
+        for (const x of team) this.healHero(x, h.atk * mult + x.maxHp * (s.pct ?? 0.08));
+        break;
+      }
+      case 'turret':
+        this.turretFor = s.dur ?? 10;
         this.turretTimer = 0;
+        this.turretOwner = i;
+        this.turretMult = mult;
+        this.turretAoe = !!s.aoe;
         break;
-      case 'batedor': {
-        const t = this.frontZombie();
-        if (!t) return false;
-        t.markedFor = 5;
-        this.hitZombie(t, h.atk * 2, h);
+      case 'mark':
+        if (!front) return false;
+        front.markedFor = s.dur ?? 5;
+        this.hitZombie(front, h.atk * mult, h);
         break;
-      }
+      case 'stunHit':
+        if (!front) return false;
+        front.stunnedFor = Math.max(front.stunnedFor, s.stun ?? 1.5);
+        this.hitZombie(front, h.atk * mult, h);
+        break;
+      case 'barrage':
+        for (let k = 0; k < (s.hits ?? 3); k++) {
+          const t = this.frontZombie();
+          if (t) this.hitZombie(t, h.atk * mult, h);
+        }
+        break;
       default:
         return false;
     }
-    this.events.push({ type: 'skill', index: i, name: h.def.skill });
+    this.events.push({ type: 'skill', index: i, name: s.name });
     return true;
+  }
+
+  private healHero(x: HeroUnit, amount: number) {
+    const a = Math.round(amount);
+    x.hp = Math.min(x.maxHp, x.hp + a);
+    x.poison = null;
+    this.events.push({ type: 'heal', index: this.heroes.indexOf(x), amount: a });
   }
 
   private stepTurret(dt: number) {
     if (this.turretFor <= 0) return;
     this.turretFor -= dt;
     this.turretTimer += dt;
-    const eng = this.heroes.find((h) => h.def.heroClass === 'engenheiro');
-    if (this.turretTimer >= 0.5 && eng) {
+    const owner = this.heroes[this.turretOwner];
+    if (this.turretTimer >= 0.5 && owner) {
       this.turretTimer = 0;
-      const t = this.frontZombie();
-      if (t) this.hitZombie(t, eng.atk * 0.6, eng, false, true);
+      const targets = this.turretAoe ? this.aliveZombies() : [this.frontZombie()].filter((z): z is ZombieUnit => !!z);
+      for (const t of targets) this.hitZombie(t, owner.atk * this.turretMult, owner, { turret: true });
     }
   }
 
@@ -365,20 +423,45 @@ export class Battle {
     return this.aliveZombies()[0];
   }
 
-  private hitZombie(z: ZombieUnit, base: number, from: HeroUnit, crit = false, turret = false) {
+  private addDot(z: ZombieUnit, dps: number, dur: number) {
+    if (!z.dot || z.dot.dps * z.dot.left < dps * dur) z.dot = { dps, left: dur };
+  }
+
+  private hitZombie(z: ZombieUnit, base: number, from: HeroUnit, o: HitOpts = {}) {
     if (!z.alive) return;
-    // Sombra: 50% de falhar enquanto invisível, exceto o Médico (luz)
-    if (z.invisibleFor > 0 && from.def.heroClass !== 'medico' && this.rng() < 0.5) return;
+    const sees = o.sure || from.def.heroClass === 'medico' || !!passive(from.def, 'trueSight');
+    // Sombra: 50% de falhar enquanto invisível, exceto quem enxerga no escuro
+    if (z.invisibleFor > 0 && !sees && this.rng() < 0.5) return;
     let mult = elementMult(from.def.element, z.def.element);
     if (from.def.heroClass === 'medico' && z.def.element === 'sombra') mult = C.elementBonus;
     if (z.markedFor > 0) mult *= 1.25;
+    const exe = passive(from.def, 'execute');
+    if (exe && z.hp / z.maxHp < 0.3) mult *= 1 + (exe.value ?? 0);
+    mult *= 1 + this.teamBonus('teamAtk');
     const amount = Math.max(1, Math.round(base * mult));
     z.hp -= amount;
-    this.events.push({ type: 'damage', target: 'zombie', index: this.zombies.indexOf(z), amount, crit, from: this.heroes.indexOf(from), turret });
-    if (z.hp <= 0) this.killZombie(z);
+    const fromIndex = this.heroes.indexOf(from);
+    this.events.push({ type: 'damage', target: 'zombie', index: this.zombies.indexOf(z), amount, crit: o.crit, from: fromIndex, turret: o.turret });
+    if (z.hp <= 0) {
+      this.killZombie(z);
+    } else {
+      const poison = passive(from.def, 'poisonHits');
+      if (poison) this.addDot(z, from.atk * (poison.value ?? 0.2), 3);
+      const burn = passive(from.def, 'burnHits');
+      if (burn) this.addDot(z, from.atk * (burn.value ?? 0.3), 3);
+      const cb = passive(from.def, 'critBurn');
+      if (cb && o.crit) this.addDot(z, from.atk * (cb.value ?? 0.4), 3);
+    }
+    // Faísca em cadeia: pula para outro zumbi
+    const chain = passive(from.def, 'chain');
+    if (chain && !o.echo) {
+      const other = this.aliveZombies().find((x) => x !== z);
+      if (other) this.hitZombie(other, base * (chain.value ?? 0.4), from, { echo: true, sure: true });
+    }
   }
 
   private killZombie(z: ZombieUnit) {
+    if (!z.alive) return;
     z.alive = false;
     z.hp = 0;
     this.events.push({ type: 'kill', zombieId: z.id, kind: z.kind });
@@ -394,6 +477,16 @@ export class Battle {
     if (!z.alive) return;
     z.markedFor = Math.max(0, z.markedFor - dt);
 
+    if (z.dot) {
+      z.hp -= z.dot.dps * dt;
+      z.dot.left -= dt;
+      if (z.dot.left <= 0) z.dot = null;
+      if (z.hp <= 0) {
+        this.killZombie(z);
+        return;
+      }
+    }
+
     if (z.magics.includes('sombra')) {
       z.invisibleFor = Math.max(0, z.invisibleFor - dt);
       z.invisibleTimer -= dt;
@@ -404,6 +497,11 @@ export class Battle {
       }
     }
 
+    if (z.stunnedFor > 0) {
+      z.stunnedFor -= dt;
+      return;
+    }
+
     z.attackTimer -= dt;
     if (z.attackTimer > 0) return;
     z.attackTimer = 1.2;
@@ -412,26 +510,24 @@ export class Battle {
     const targetIndex = this.zombieTarget(z);
     if (targetIndex < 0) return;
     const h = this.heroes[targetIndex];
-    this.hurtHero(targetIndex, z.atk, true, z.id);
+    this.hurtHero(targetIndex, z.atk, true, z);
     if (!h.alive) return;
 
-    if (z.magics.includes('gelo')) h.slowedFor = 3;
+    const steady = !!passive(h.def, 'unshakable');
+    if (z.magics.includes('gelo') && !steady) h.slowedFor = 3;
     if (z.magics.includes('toxico')) h.poison = { dps: z.atk * 0.3, left: 3 };
-    if (z.magics.includes('eletrico') && z.attackCount % 3 === 0) {
+    if (z.magics.includes('eletrico') && z.attackCount % 3 === 0 && !steady) {
       h.stunnedFor = 1.5;
       this.events.push({ type: 'magic', zombieId: z.id, name: 'Atordoado' });
     }
   }
 
   /**
-   * Barricada puxa a atenção para o Guarda. Senão: Sombrios (não-chefe) atacam o
+   * Provocação puxa os golpes para quem a usou. Senão: Sombrios (não-chefe) atacam o
    * ÚLTIMO herói vivo (pegam quem fica atrás); os outros atacam o PRIMEIRO.
    */
   private zombieTarget(z: { def: { element: string }; kind: string }): number {
-    if (this.barricadeFor > 0) {
-      const g = this.heroes.findIndex((h) => h.alive && h.def.heroClass === 'guarda');
-      if (g >= 0) return g;
-    }
+    if (this.barricadeFor > 0 && this.heroes[this.tauntBy]?.alive) return this.tauntBy;
     if (z.def.element === 'sombra' && z.kind !== 'boss') {
       for (let i = this.heroes.length - 1; i >= 0; i--) if (this.heroes[i].alive) return i;
       return -1;
@@ -439,13 +535,31 @@ export class Battle {
     return this.heroes.findIndex((h) => h.alive);
   }
 
-  private hurtHero(index: number, base: number, show: boolean, fromZombie?: number) {
+  private hurtHero(index: number, base: number, show: boolean, from?: ZombieUnit) {
     const h = this.heroes[index];
     if (!h.alive) return;
-    const amount = base * (this.barricadeFor > 0 ? 0.7 : 1) * (1 - h.armor);
+    if (from && h.dodge > 0 && this.rng() < h.dodge) {
+      this.events.push({ type: 'damage', target: 'hero', index, amount: 0, from: from.id, dodge: true });
+      return;
+    }
+    const reduce = Math.min(0.75, (this.barricadeFor > 0 ? this.tauntReduce : 0) + this.teamBonus('teamReduce'));
+    const amount = base * (1 - reduce) * (1 - h.armor);
     h.hp -= amount;
-    if (show) this.events.push({ type: 'damage', target: 'hero', index, amount: Math.round(amount), from: fromZombie });
+    if (show) this.events.push({ type: 'damage', target: 'hero', index, amount: Math.round(amount), from: from?.id });
+    if (from?.alive) {
+      const refl = passive(h.def, 'reflect');
+      if (refl) this.hitZombie(from, amount * (refl.value ?? 0.2), h, { echo: true, sure: true });
+      const ember = passive(h.def, 'burnAttackers');
+      if (ember && from.alive) this.addDot(from, h.atk * (ember.value ?? 0.5), 3);
+    }
     if (h.hp <= 0) {
+      if (passive(h.def, 'rebirth') && !h.reborn) {
+        h.reborn = true;
+        h.hp = h.maxHp * 0.5;
+        h.poison = null;
+        this.events.push({ type: 'skill', index, name: 'Renascer!' });
+        return;
+      }
       h.hp = 0;
       h.alive = false;
     }
@@ -457,8 +571,9 @@ export function teamPower(team: TeamMember[]) {
   return Math.round(
     team.reduce((s, { def, level, bonus, mult }) => {
       const st = heroStats(def, level, bonus, mult);
-      const effHp = st.maxHp / (1 - st.armor) + st.regen * 30;
-      return s + st.atk * st.speedMult * 10 + effHp;
+      const effHp = st.maxHp / (1 - st.armor) / (1 - st.dodge) + st.regen * 30;
+      const dps = st.atk * st.aps * (1 + st.crit * (st.critMult - 1));
+      return s + dps * 12 + effHp + def.passives.length * 40 * level;
     }, 0),
   );
 }

@@ -9,7 +9,9 @@
   --red: #e5484d;
   --text: #f1ecff;
   --muted: #9a93b0;
-  --px: 'Pixelify Sans', system-ui, sans-serif;
+  /* números e botões: fonte legível (na Pixelify o 5 parece S e o 2 parece 8) */
+  --px: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --title: 'Pixelify Sans', system-ui, sans-serif;
   --nav-h: 68px;
   font-family: system-ui, sans-serif;
   color: var(--text);
@@ -424,3 +426,36 @@ button.wide, .recipe, #enh-go { text-transform: none; }
 .order-row b { font-family: var(--px); font-size: 14px; text-align: center; color: var(--gold); }
 .order-row button { font-size: 12px; padding: 7px 4px; }
 #boss-btn { font-size: 12px; padding: 5px 9px; right: 6px; bottom: 6px; }
+
+/* Tiers C–SS */
+.tier { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 5px; font: 700 12px/1 var(--px);
+  font-style: normal; color: #fff; text-shadow: 0 1px 0 #0008; border: 1px solid #0006; vertical-align: middle; }
+.tier.big { min-width: 30px; height: 26px; font-size: 17px; border-radius: 7px; }
+.tier-comum { background: linear-gradient(#9a9aaa, #6a6a7a); }
+.tier-incomum { background: linear-gradient(#5fd47e, #2f8a4a); }
+.tier-raro { background: linear-gradient(#6aa8ff, #2a5ab8); box-shadow: 0 0 6px #4a8dff88; }
+.tier-epico { background: linear-gradient(#d29aff, #7a3ac0); box-shadow: 0 0 8px #b05cffaa; }
+.tier-lendario { background: linear-gradient(110deg, #ffe08a 0%, #f5b82e 40%, #fff6c8 50%, #f5b82e 60%, #c47f12 100%); background-size: 250% 100%;
+  color: #3a2200; text-shadow: 0 1px 0 #fff8; box-shadow: 0 0 10px #f5b82ecc; animation: shine 2.4s linear infinite; }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.tile-tier { position: absolute; top: 4px; left: 5px; font-style: normal; }
+.hero-tile.r-epico { box-shadow: 0 3px 0 #0007, 0 0 12px #b05cff66; }
+.hero-tile.r-lendario { box-shadow: 0 3px 0 #0007, 0 0 16px #f5b82e88; background: linear-gradient(#3a2f18, #17141f); }
+.hero-tile.r-lendario::before { content: ''; position: absolute; inset: 0; border-radius: 10px; pointer-events: none;
+  background: linear-gradient(115deg, transparent 40%, #fff3 50%, transparent 60%); background-size: 250% 100%; animation: shine 3s linear infinite; }
+.stat-row { grid-template-columns: repeat(3, 1fr); }
+.skill-box { margin: 10px 0 4px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(135deg, #2e2644, #1b1824); border: 1px solid #f5b82e44; }
+.skill-head { display: flex; justify-content: space-between; align-items: baseline; }
+.skill-head b { font-family: var(--px); font-size: 15px; color: var(--gold); }
+.skill-head small { color: var(--muted); font-size: 11px; }
+.skill-box p { margin: 4px 0; font-size: 12.5px; line-height: 1.35; color: #e4dff0; }
+.passive-line { color: #c9b8ff !important; }
+.passive-line b { color: #e2d6ff; }
+.locked-hero .tier { margin-top: 2px; }
+
+/* Fonte em pixel só nos títulos */
+.section-head h2, .modal-box h2, #zone-label, .new-tag, .skill-head b, .rd-head b, .b-text b, .evac-head b, .chest-label { font-family: var(--title); }
+button, .pill, .power, .stat-row b, .mat-tile b, .tier, .big-gains b, .lvl-row b { font-weight: 800; }
+.sheet-info h2 { font-family: var(--title); }
+.section-head h2 small { font-family: var(--px); font-weight: 700; }
+.sheet-actions button { white-space: nowrap; font-size: 13px; padding: 9px 4px; }
