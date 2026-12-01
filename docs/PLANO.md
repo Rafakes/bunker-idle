@@ -224,7 +224,7 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 
 ---
 
-## 10b. Progressão (save v3, dez/2026)
+## 10b. Progressão (save v3, dez/2026 — substituída em parte pela 10c)
 - **Início:** a conta nova abre o **Baú do Sobrevivente**: 1 herói aleatório, Comum (75%) ou Incomum (25%), sem médicos.
 - **14 heróis em 5 raridades:** 5 Comuns, 2 Incomuns (Zé, Duda), 3 Raros, 2 Épicos (zona 8+), 2 Lendários (Fênix, Coronel Vaz; zona 15+). Baú de herói: Comum 50 · Incomum 30 · Raro 15 · Épico 5 · Lendário 1.
 - **Equipe:** 3 vagas; **5 a partir da zona 10**.
@@ -235,6 +235,13 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 - **Ritmo medido** (`scripts/simulate-progress.ts`, minutos ativos): zona 3 ≈ 15–55 · zona 10 ≈ 60–150 · zona 13 ≈ 130–850 · zona 15 ≈ 750–1200.
 
 ---
+
+## 10c. Tiers e ritmo (save v4, dez/2026)
+- **Tiers C → B → A → S → SS** (C/B nos baús iniciais; S a partir da zona 8; SS a partir da 15). Cada herói tem velocidade de ataque, crítico, esquiva e defesa próprios, **1 habilidade única** e passivas (C: 0 · B/A: 1 · S/SS: 2).
+- **Curva alvo** (minutos de jogo ativo, perfil normal): zona 2 ≤ 6 · zona 5 ≤ 35 · zona 7: 20–60 · zona 10: 40–100 · zona 12: 80–200 · zona 15: 200–600. Começo rápido de propósito.
+- **Simulador** (`src/sim/pacing.ts`, `npx tsx scripts/pacing.ts`): um bot joga 3 perfis de sorte (azarado só C, normal C/B/A, sortudo A/S/SS), mediana de 5 partidas. O teste `pacing.test.ts` falha se o jogo sair da curva. Azarado ≤ 1,8× o normal; sortudo ≥ 0,3×.
+- **Balanço atual:** vida dos zumbis ×2 base e ×1,38 por zona (zonas 1–4 mais leves); ouro por abate ×1,15 por zona; baús de receitas também nas zonas 12, 14 e 16.
+- **Telemetria:** o servidor regista cada zona nova (minutos ativos e de relógio, equipe) e cada sessão em `reward_log`. Views em `analytics`: `pacing_funnel`, `zone_times`, `sessions`, `stuck_now`. Painel “Ritmo do Bunker Idle” nos artefatos.
 
 ## 11. Métricas para acompanhar
 - Retenção D1 / D7 / D30
