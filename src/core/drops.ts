@@ -41,7 +41,7 @@ export function rollKill(team: DropHero[], zone: number, kind: KillKind, rng: Rn
   const loot: KillLoot = { gold: 0, materials: {}, bunkerKey: false };
   const kindMult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
 
-  loot.gold = Math.round(BALANCE.goldPerKill * zone * kindMult * goldMultiplier(team));
+  loot.gold = Math.round(BALANCE.goldPerKill * zone * BALANCE.goldGrowth ** (zone - 1) * kindMult * goldMultiplier(team));
 
   const drops = kind === 'common' ? (rng() < BALANCE.baseMaterialDropChance ? 1 : 0) : kindMult;
   const weights = familyWeights(team);

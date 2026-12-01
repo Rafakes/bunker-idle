@@ -5,10 +5,12 @@ export const BALANCE = {
   wavesPerZone: 10,
   /** no farm depois de perder para o chefe: tenta de novo após estas ondas */
   autoBossAfter: 4,
-  zombieHpGrowth: 1.41, // por zona
+  zombieHpGrowth: 1.38, // por zona — curva conferida com scripts/pacing.ts
   baseMaterialDropChance: 0.35, // por zumbi
   professionBonus: 0.5, // +50% de peso para a família da profissão
   goldPerKill: 2,
+  /** o ouro por zumbi cresce assim por zona (além de ×zona), para o treino acompanhar a vida dos zumbis */
+  goldGrowth: 1.15,
 
   // Meta: ~1 chave por semana (2h ativo + 8h offline por dia). Ver scripts/simulate-keys.ts
   bunkerKey: { common: 0.000004, boss: 0.00008, anomalous: 0.0002, maxStored: 3 },
@@ -49,7 +51,7 @@ export const BALANCE = {
   recipeChest: { boss: 0.2, anomalous: 0.08, nextTier: 0.15 },
 
   /** Prêmio da 1ª vez que chega a uma zona (garante o ritmo da coleção). */
-  zoneRewards: { 2: 'receitas', 3: 'heroi', 4: 'receitas', 6: 'receitas', 7: 'heroi', 9: 'receitas', 11: 'heroi', 13: 'receitas', 15: 'heroi', 18: 'receitas', 20: 'heroi' } as Record<number, 'heroi' | 'receitas'>,
+  zoneRewards: { 2: 'receitas', 3: 'heroi', 4: 'receitas', 6: 'receitas', 7: 'heroi', 9: 'receitas', 11: 'heroi', 12: 'receitas', 14: 'receitas', 15: 'heroi', 16: 'receitas', 18: 'receitas', 20: 'heroi' } as Record<number, 'heroi' | 'receitas'>,
 
   /** Promoção ★: ouro × crescimento^★ e fragmentos = por★ × ★ atual. */
   promote: { gold: 2000, growth: 3, fragmentsPerRank: 3 },
@@ -63,6 +65,8 @@ export const BALANCE = {
     reviveSeconds: 3,
     boss: { hpMult: 3, atkMult: 1.4 },
     /** começo mais suave: vida e ataque dos zumbis nas zonas 1 a 4 */
+    /** vida base de todos os zumbis (afina o ritmo sem mexer na curva) */
+    zombieHpMult: 2,
     earlyHp: [0.35, 0.42, 0.6, 0.8],
     earlyAtk: [0.6, 0.75, 0.9, 1],
     anomalousChance: 0.01,

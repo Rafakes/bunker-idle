@@ -67,6 +67,9 @@ Deno.serve(async (req) => {
           window_actions: row.window_actions ?? [],
           imported: row.imported,
           last_tick: ms(row.last_tick),
+          session_start: row.session_start ? ms(row.session_start) : null,
+          active_ms: row.active_ms === null || row.active_ms === undefined ? null : Number(row.active_ms),
+          run_start: row.run_start ? ms(row.run_start) : null,
         }
       : null;
 
@@ -81,6 +84,9 @@ Deno.serve(async (req) => {
       window_actions: next.window_actions,
       imported: next.imported,
       last_tick: new Date(next.last_tick).toISOString(),
+      session_start: next.session_start ? new Date(next.session_start).toISOString() : null,
+      active_ms: Math.round(next.active_ms ?? 0),
+      run_start: next.run_start ? new Date(next.run_start).toISOString() : null,
       updated_at: new Date(now).toISOString(),
     };
 

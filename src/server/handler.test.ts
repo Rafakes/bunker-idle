@@ -96,6 +96,24 @@ describe('servidor', () => {
     expect(b.response.offline!.seconds).toBeGreaterThan(3 * 3600 - ONLINE_GRACE_MS / 1000 - 5);
   });
 
+  it('telemetria: regista zonas novas com tempo ativo e fecha a sessão ao voltar', () => {
+    let r = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const logs = [...r.logs];
+    for (let t = 30_000; t <= 8 * 60_000; t += 30_000) {
+      r = handleRequest(r.row, { op: 'sync' }, T0 + t, rand);
+      logs.push(...r.logs);
+    }
+    const zones = logs.filter((l) => l.kind === 'zone');
+    expect(zones.length).toBeGreaterThan(0);
+    expect(zones[0].payload.zone).toBe(4); // importou na zona 3
+    expect(Number(zones.at(-1)!.payload.activeMin)).toBeLessThanOrEqual(8);
+    const back = handleRequest(r.row, { op: 'sync' }, T0 + 3 * 3600_000, rand);
+    const session = back.logs.find((l) => l.kind === 'session')!;
+    expect(session.payload.minutes).toBe(8);
+    expect(back.row.active_ms).toBe(8 * 60_000);
+    expect(back.row.session_start).toBe(T0 + 3 * 3600_000);
+  });
+
   it('importação limpa valores absurdos e nunca importa Créditos', () => {
     const hacked = { ...newGame(), gold: 1e12, credits: 99999, zone: 999, bunkerKeys: 50 };
     const a = handleRequest(null, { op: 'sync', localState: hacked }, T0, rand);

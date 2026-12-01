@@ -11,7 +11,7 @@
 import { ActionError, parseAction, recordingRng, type ActionResult } from '../core/actions';
 import { SLOTS } from '../core/items';
 import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
-import { migrate, newGame, offlineProgress, type GameState } from '../core/state';
+import { migrate, newGame, offlineProgress, SAVE_VERSION, type GameState } from '../core/state';
 import { ensureDaily, todayKey } from '../core/progress';
 import { HEROES } from '../data/heroes';
 import { baseRank } from '../core/roster';
@@ -34,6 +34,10 @@ export interface SaveRow {
   window_actions: LoggedAction[];
   imported: boolean;
   last_tick: number;
+  /** Telemetria de ritmo: início da sessão atual, tempo ativo acumulado e início da partida (ms). */
+  session_start?: number | null;
+  active_ms?: number | null;
+  run_start?: number | null;
 }
 
 export interface GameRequest {
@@ -145,7 +149,7 @@ export function handleRequest(
     const state = imported ? sanitizeImport(req.localState) : newGame();
     state.lastSeen = now;
     ensureDaily(state, now, random);
-    row = { state, window_state: state, battle_seed: newSeed(random), window_start: now, window_actions: [], imported, last_tick: now };
+    row = { state, window_state: state, battle_seed: newSeed(random), window_start: now, window_actions: [], imported, last_tick: now, session_start: now, active_ms: 0, run_start: now };
     logs.push({ kind: imported ? 'create_import' : 'create', payload: { zone: state.zone } });
   } else {
     // migrate: saves de versões antigas ganham os campos novos (ex.: plantas iniciais)
@@ -155,7 +159,14 @@ export function handleRequest(
       window_state: migrate(existing.window_state ?? existing.state),
       window_actions: existing.window_actions ?? [],
     };
+    // save de uma versão antiga (o jogo recomeçou) ou sem telemetria: a partida conta a partir de agora
+    if ((existing.state?.version ?? 1) < SAVE_VERSION || !row.run_start) {
+      row.run_start = now;
+      row.active_ms = 0;
+      row.session_start = now;
+    }
   }
+  const zoneBefore = row.state.maxZone;
 
   // 2) Põe a janela em dia
   const elapsed = Math.max(0, now - row.window_start);
@@ -181,6 +192,11 @@ export function handleRequest(
     offline = offlineProgress(session.state, now, random);
     if (offline) logs.push({ kind: 'offline', payload: { seconds: Math.round(offline.seconds), kills: offline.kills, gold: offline.gold, keys: offline.keys } });
     rotate = true;
+    // a sessão anterior acabou no último sinal de vida; começa uma nova
+    const lastSession = Math.max(0, row.last_tick - (row.session_start ?? row.last_tick));
+    row.active_ms = (row.active_ms ?? 0) + lastSession;
+    logs.push({ kind: 'session', payload: { minutes: Math.round(lastSession / 6000) / 10, zone: session.state.maxZone, awayMin: Math.round((now - row.last_tick) / 60000) } });
+    row.session_start = now;
   }
 
   // Dia novo (meia-noite de Brasília): recomeça a janela para gerar as missões
@@ -221,7 +237,23 @@ export function handleRequest(
     }
   }
 
-  // 4) Guarda
+  // 4) Telemetria: zonas novas, com o tempo de partida (relógio) e o tempo ativo
+  for (let z = zoneBefore + 1; z <= session.state.maxZone; z++) {
+    const st = session.state;
+    logs.push({
+      kind: 'zone',
+      payload: {
+        zone: z,
+        wallMin: Math.round((now - (row.run_start ?? now)) / 6000) / 10,
+        activeMin: Math.round(((row.active_ms ?? 0) + now - (row.session_start ?? now)) / 6000) / 10,
+        team: st.teamIds.map((id) => `${id}:${HEROES.find((h) => h.id === id)?.rarity ?? '?'}:${st.heroes[id]?.level ?? 1}`),
+        heroes: st.recruited.length,
+        evacuations: st.prestige.evacuations,
+      },
+    });
+  }
+
+  // 5) Guarda
   session.state.lastSeen = now;
   row.state = session.state;
   row.last_tick = now;

@@ -189,7 +189,7 @@ export class Battle {
 
   spawnWave() {
     const boss = this.isBossWave;
-    const hpScale = BALANCE.zombieHpGrowth ** (this.zone - 1) * (1 + C.waveHpGrowth * (this.wave - 1)) * (C.earlyHp[this.zone - 1] ?? 1);
+    const hpScale = (C.zombieHpMult ?? 1) * BALANCE.zombieHpGrowth ** (this.zone - 1) * (1 + C.waveHpGrowth * (this.wave - 1)) * (C.earlyHp[this.zone - 1] ?? 1);
     const atkScale = C.zombieAtkGrowth ** (this.zone - 1) * (C.earlyAtk[this.zone - 1] ?? 1);
     this.zombies = [];
     for (const h of this.heroes) h.reborn = false;
