@@ -28,6 +28,10 @@ export interface GameState {
   wave: number;
   /** Perdeu para o chefe: fica a farmar a onda 9 até o jogador desafiar de novo. */
   farmMode: boolean;
+  /** ondas limpas no farm desde a última tentativa ao chefe (tenta de novo sozinho) */
+  farmClears: number;
+  /** índice do objetivo guiado atual (ver goals.ts) */
+  goal: number;
   teamIds: string[];
   heroes: Record<string, HeroProgress>;
   materials: Record<string, number>;
@@ -70,6 +74,8 @@ export function newGame(): GameState {
     zone: 1,
     wave: 1,
     farmMode: false,
+    farmClears: 0,
+    goal: 0,
     teamIds: [],
     heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0, rank: baseRank(h) }])),
     materials: {},
@@ -211,6 +217,8 @@ export function onWaveCleared(state: GameState, wasBoss: boolean) {
     state.farmMode = false;
   } else if (state.farmMode && state.wave >= BALANCE.wavesPerZone - 1) {
     state.wave = BALANCE.wavesPerZone - 1; // continua a farmar antes do chefe
+    state.farmClears = (state.farmClears ?? 0) + 1;
+    if (state.farmClears >= BALANCE.autoBossAfter) challengeBoss(state); // tenta o chefe de novo sozinho
   } else {
     state.wave++;
   }
@@ -227,6 +235,7 @@ export function onTeamWiped(state: GameState, wasBoss: boolean) {
 
 export function challengeBoss(state: GameState) {
   state.farmMode = false;
+  state.farmClears = 0;
   state.wave = BALANCE.wavesPerZone;
 }
 
@@ -366,6 +375,8 @@ export function migrate(old: Partial<GameState> & { version?: number }): GameSta
   const s = { ...base, ...old, version: SAVE_VERSION as 3 };
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
+  s.goal = old.goal ?? 0;
+  s.farmClears = old.farmClears ?? 0;
   s.items = old.items ?? [];
   s.chests = { ...emptyChests(), ...(old.chests ?? {}) };
   s.daily = old.daily ?? null;

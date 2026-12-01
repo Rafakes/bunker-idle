@@ -275,3 +275,14 @@ button.chest.chest-receitas { background: linear-gradient(135deg, #1f4030, #1b25
 .g-lendario { background: radial-gradient(#f5b82eaa, transparent 70%); animation: pulse 0.9s infinite; }
 .chest-starter { margin: 8px auto; }
 .odds { text-align: center; }
+
+/* Objetivo guiado */
+#goal-bar { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; width: 100%; margin: 6px 0 0; padding: 8px 10px; text-align: left; text-transform: none; border: 2px solid var(--gold); border-radius: 8px; background: linear-gradient(90deg, #2a2213, #1b1824); font-size: 13px; }
+#goal-bar b { grid-column: 1; }
+#goal-bar small { grid-column: 1; color: #c9c3d6; font-size: 12px; }
+#goal-bar .goal-reward { grid-column: 2; grid-row: 1 / span 2; color: var(--gold); font-weight: 800; font-size: 12px; text-align: right; }
+#goal-bar.ready { background: linear-gradient(90deg, #1f3a22, #1b2a1f); border-color: #4ec46e; animation: pulse 1.2s infinite; }
+#goal-bar .goal-claim { grid-column: 2; background: #4ec46e; color: #0d1a10; font-weight: 900; padding: 6px 10px; border-radius: 6px; }
+.tabs button { position: relative; }
+.tabs button.dot::after { content: ''; position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 6px #e5484d; }
+.tabs button.nudge, #daily-btn.nudge { border-color: var(--gold); box-shadow: 0 0 12px var(--gold); animation: pulse 1s infinite; }

@@ -3,6 +3,7 @@
  * O servidor é quem decide: valida, aplica e guarda os números aleatórios usados (rolls),
  * para o navegador conseguir reproduzir exatamente o mesmo resultado.
  */
+import { claimGoal, GoalError, type GoalReward } from './goals';
 import type { ItemSlot } from '../data/types';
 import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
 import { autoEquip, dismantle, equip, findItem, SLOTS, unequip } from './items';
@@ -37,6 +38,7 @@ export type Action =
   | { type: 'autoEquip' }
   | { type: 'toggleTeam'; heroId: string }
   | { type: 'challengeBoss' }
+  | { type: 'claimGoal' }
   | { type: 'bunker'; typeId: BunkerTypeId };
 
 export type ActionResult =
@@ -45,6 +47,7 @@ export type ActionResult =
   | { type: 'openChest'; rewards: ChestRewards }
   | { type: 'claim'; chest: ChestTier; gold: number; hero?: boolean }
   | { type: 'evacuate'; medals: number }
+  | { type: 'goal'; reward: GoalReward }
   | { type: 'heroChest'; result: HeroChestResult }
   | { type: 'recipeChest'; result: RecipeChestResult }
   | { type: 'dismantle'; gold: number; materials: Record<string, number> }
@@ -95,6 +98,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'promote', heroId: str('heroId') };
     case 'openStarterChest':
       return { type: 'openStarterChest' };
+    case 'claimGoal':
+      return { type: 'claimGoal' };
     case 'openHeroChest':
       return { type: 'openHeroChest' };
     case 'openRecipeChest':
@@ -189,6 +194,13 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
         return { type: 'heroChest', result: openHeroChest(state, rng) };
       } catch (e) {
         if (e instanceof RosterError) fail(e.message);
+        throw e;
+      }
+    case 'claimGoal':
+      try {
+        return { type: 'goal', reward: claimGoal(state) };
+      } catch (e) {
+        if (e instanceof GoalError) fail(e.message);
         throw e;
       }
     case 'openStarterChest':

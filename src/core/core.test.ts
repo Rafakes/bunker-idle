@@ -459,3 +459,32 @@ describe('Evacuação (etapa 4)', () => {
     expect(teamPower(teamWithLevels(b))).toBeGreaterThan(teamPower(teamWithLevels(a)));
   });
 });
+
+import { claimGoal, currentGoal, GOALS } from './goals';
+
+describe('começo guiado', () => {
+  it('objetivos: só recolhe quando completo, dá o prêmio e passa ao seguinte', () => {
+    const s = freshGame();
+    openStarterChest(s, createRng(2));
+    expect(currentGoal(s)).toBe(GOALS[0]);
+    expect(() => claimGoal(s)).toThrow('ainda não');
+    s.heroes[s.recruited[0]].level = 3;
+    const gold = s.gold;
+    claimGoal(s);
+    expect(s.gold).toBe(gold + (GOALS[0].reward.gold ?? 0));
+    expect(s.materials.metal_t1).toBe(3);
+    expect(s.goal).toBe(1);
+  });
+
+  it('depois de perder para o chefe, tenta de novo sozinho após algumas ondas', () => {
+    const s = freshGame();
+    s.wave = BALANCE.wavesPerZone;
+    onTeamWiped(s, true);
+    expect(s.farmMode).toBe(true);
+    for (let i = 0; i < BALANCE.autoBossAfter - 1; i++) onWaveCleared(s, false);
+    expect(s.farmMode).toBe(true);
+    onWaveCleared(s, false);
+    expect(s.farmMode).toBe(false);
+    expect(s.wave).toBe(BALANCE.wavesPerZone);
+  });
+});

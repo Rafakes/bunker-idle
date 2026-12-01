@@ -1,3 +1,7 @@
+import { currentGoal, rewardText } from './core/goals';
+import { checkCraft } from './core/synthesis';
+import { RECIPES } from './data/recipes';
+import { atLevelCap } from './core/state';
 import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
@@ -150,6 +154,38 @@ function refreshHud() {
   const waveLabel = state.wave === BALANCE.wavesPerZone ? 'CHEFE' : `Onda ${state.wave}/${BALANCE.wavesPerZone - 1}`;
   $('zone-label').textContent = `Zona ${state.zone} · ${waveLabel}${state.farmMode ? ' · farmando' : ''}`;
   $('boss-btn').hidden = !state.farmMode;
+  paintGoal();
+  paintTabDots();
+}
+
+/** Barra do objetivo atual: diz o que fazer agora e onde tocar. */
+function paintGoal() {
+  const s = ctrl.state;
+  const bar = $('goal-bar');
+  const g = s.recruited.length ? currentGoal(s) : undefined;
+  document.querySelectorAll('.tabs button').forEach((b) => b.classList.remove('nudge'));
+  if (!g) {
+    bar.hidden = true;
+    return;
+  }
+  const done = g.done(s);
+  bar.hidden = false;
+  bar.classList.toggle('ready', done);
+  bar.innerHTML = done
+    ? `<b>✅ ${g.text}</b><span class="goal-claim">Recolher ${rewardText(g.reward)}</span>`
+    : `<b>🎯 ${g.text}</b><small>${g.hint}</small><span class="goal-reward">${rewardText(g.reward)}</span>`;
+  if (!done && g.tab && g.tab !== 'daily' && g.tab !== tab) document.querySelector(`.tabs [data-tab="${g.tab}"]`)?.classList.add('nudge');
+  if (!done && g.tab === 'daily') $('daily-btn').classList.add('nudge');
+  else $('daily-btn').classList.remove('nudge');
+}
+
+/** Pontinho nas abas quando há algo útil para fazer lá. */
+function paintTabDots() {
+  const s = ctrl.state;
+  const canTrain = s.recruited.some((id) => !atLevelCap(s, id) && s.gold >= BALANCE.xp.trainCost(s.heroes[id]?.level ?? 1));
+  const canCraft = RECIPES.some((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok);
+  document.querySelector('.tabs [data-tab="team"]')?.classList.toggle('dot', canTrain);
+  document.querySelector('.tabs [data-tab="synth"]')?.classList.toggle('dot', canCraft);
 }
 
 function rerender() {
@@ -206,6 +242,20 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
   }),
 );
 
+$('goal-bar').addEventListener('click', async () => {
+  const g = currentGoal(ctrl.state);
+  if (!g) return;
+  if (g.done(ctrl.state)) {
+    const r = await act({ type: 'claimGoal' });
+    if (r) {
+      sfx.coin();
+      toast(`🎯 Objetivo concluído! ${rewardText(g.reward)}`);
+    }
+    return;
+  }
+  if (g.tab === 'daily') showDaily({ state: () => ctrl.state, act, onChange: rerender });
+  else if (g.tab) (document.querySelector(`.tabs [data-tab="${g.tab}"]`) as HTMLButtonElement | null)?.click();
+});
 $('skip-btn').addEventListener('click', finishBunker);
 $('boss-btn').addEventListener('click', () => void act({ type: 'challengeBoss' }));
 $('net-btn').addEventListener('click', () => void showAccount(ctrl));

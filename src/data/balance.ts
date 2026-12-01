@@ -3,6 +3,8 @@ import type { Rarity } from './types';
 /** Todas as constantes de balanceamento num só lugar. */
 export const BALANCE = {
   wavesPerZone: 10,
+  /** no farm depois de perder para o chefe: tenta de novo após estas ondas */
+  autoBossAfter: 4,
   zombieHpGrowth: 1.38, // por zona
   baseMaterialDropChance: 0.35, // por zumbi
   professionBonus: 0.5, // +50% de peso para a família da profissão
@@ -60,6 +62,9 @@ export const BALANCE = {
     heroLevelGrowth: 0.12, // +12% hp/atk por nível
     reviveSeconds: 3,
     boss: { hpMult: 3, atkMult: 1.4 },
+    /** começo mais suave: vida e ataque dos zumbis nas zonas 1 a 4 */
+    earlyHp: [0.35, 0.42, 0.6, 0.8],
+    earlyAtk: [0.6, 0.75, 0.9, 1],
     anomalousChance: 0.01,
   },
 

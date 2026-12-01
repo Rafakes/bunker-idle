@@ -1,0 +1,73 @@
+/**
+ * Objetivos guiados do começo: um de cada vez, com dica de onde tocar e um prêmio
+ * que destrava o passo seguinte. Recolher é uma ação sem sorte (o servidor confirma).
+ */
+import { STARTING_RECIPES } from '../data/recipes';
+import type { ChestTier } from '../data/types';
+import { addChest } from './progress';
+import type { GameState } from './state';
+
+export type GoalTab = 'team' | 'synth' | 'bunker' | 'daily';
+
+export interface GoalReward {
+  gold?: number;
+  materials?: Record<string, number>;
+  chest?: ChestTier;
+  heroChests?: number;
+  recipeChests?: number;
+}
+
+export interface Goal {
+  text: string;
+  hint: string;
+  tab?: GoalTab;
+  done: (s: GameState) => boolean;
+  reward: GoalReward;
+}
+
+const maxLevel = (s: GameState) => Math.max(1, ...s.recruited.map((id) => s.heroes[id]?.level ?? 1));
+const equippedAny = (s: GameState) => Object.values(s.equipment).some((e) => Object.keys(e ?? {}).length > 0);
+
+export const GOALS: Goal[] = [
+  { text: 'Suba o herói ao nível 3', hint: 'Toque em Treinar — ou espere: ele ganha XP lutando.', tab: 'team', done: (s) => maxLevel(s) >= 3, reward: { gold: 60, materials: { metal_t1: 3 } } },
+  { text: 'Fabrique o seu primeiro item', hint: 'Síntese → Taco com Pregos 🏏 (já tem o material).', tab: 'synth', done: (s) => s.items.length >= 1, reward: { gold: 60, materials: { tecido_t1: 3 } } },
+  { text: 'Equipe o item no herói', hint: 'Heróis → ✨ Melhores itens.', tab: 'team', done: equippedAny, reward: { gold: 150 } },
+  { text: 'Derrote o chefe da zona 1', hint: 'Se perder, o herói treina na onda 9 e tenta de novo sozinho.', done: (s) => s.maxZone >= 2, reward: { gold: 200, chest: 'madeira' } },
+  { text: 'Abra o baú de receitas 📜', hint: 'Toque no 🎁 em cima da batalha.', tab: 'daily', done: (s) => s.blueprints.length > STARTING_RECIPES.length, reward: { gold: 300 } },
+  { text: 'Tenha 3 itens', hint: 'Fabrique os outros básicos: Jaqueta, Pulseira, Lanterna.', tab: 'synth', done: (s) => s.items.length >= 3, reward: { gold: 200, materials: { essencia_t1: 2 } } },
+  { text: 'Chegue à zona 3 — tem um baú de herói lá!', hint: 'Treine e equipe para ficar mais forte.', tab: 'team', done: (s) => s.maxZone >= 3, reward: { gold: 400 } },
+  { text: 'Abra o baú de herói 🧑‍🚀', hint: 'Toque no 🎁 — o novo herói entra na equipe.', tab: 'daily', done: (s) => s.recruited.length >= 2, reward: { gold: 400 } },
+  { text: 'Recolha uma missão diária', hint: 'No 🎁 estão as 3 missões do dia.', tab: 'daily', done: (s) => !!s.daily?.missions.some((m) => m.claimed), reward: { chest: 'ferro' } },
+  { text: 'Entre no Bunker Militar', hint: '1 entrada grátis por dia — dá itens e materiais.', tab: 'bunker', done: (s) => s.lastBunkerDay !== null, reward: { gold: 800 } },
+  { text: 'Chegue à zona 5', hint: 'Mais heróis e itens = mais ⚡.', tab: 'team', done: (s) => s.maxZone >= 5, reward: { gold: 1500, recipeChests: 1 } },
+  { text: 'Chegue à zona 7', hint: 'Lá tem outro baú de herói.', tab: 'team', done: (s) => s.maxZone >= 7, reward: { gold: 2500 } },
+  { text: 'Chegue à zona 10 — libera 5 vagas na equipe', hint: 'Use os baús de receitas para itens melhores.', tab: 'synth', done: (s) => s.maxZone >= 10, reward: { heroChests: 1 } },
+];
+
+export const currentGoal = (s: GameState): Goal | undefined => GOALS[s.goal ?? 0];
+
+export function rewardText(r: GoalReward): string {
+  const parts: string[] = [];
+  if (r.gold) parts.push(`🪙${r.gold}`);
+  if (r.materials) parts.push('🔩 materiais');
+  if (r.chest) parts.push(r.chest === 'ferro' ? '📦 Baú de Ferro' : '📦 Baú de Madeira');
+  if (r.recipeChests) parts.push('📜 Baú de Receitas');
+  if (r.heroChests) parts.push('🧑‍🚀 Baú de Herói');
+  return parts.join(' + ');
+}
+
+export class GoalError extends Error {}
+
+export function claimGoal(s: GameState): GoalReward {
+  const g = currentGoal(s);
+  if (!g) throw new GoalError('Sem objetivos');
+  if (!g.done(s)) throw new GoalError('Objetivo ainda não completo');
+  const r = g.reward;
+  if (r.chest && !addChest(s, r.chest)) throw new GoalError('Depósito de baús cheio — abra alguns');
+  s.gold += r.gold ?? 0;
+  for (const [m, n] of Object.entries(r.materials ?? {})) s.materials[m] = (s.materials[m] ?? 0) + n;
+  s.heroChests += r.heroChests ?? 0;
+  s.recipeChests += r.recipeChests ?? 0;
+  s.goal = (s.goal ?? 0) + 1;
+  return r;
+}
