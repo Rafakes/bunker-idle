@@ -224,3 +224,16 @@ button.wide, .recipe, #enh-go { text-transform: none; }
 .evac-fx small { font-size: 18px; }
 @keyframes evacfx { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; background: #fff; } 100% { opacity: 0; background: #000; } }
 @keyframes heli { 0% { transform: translate(-60vw, 20px); } 40% { transform: translate(0, 0); } 70% { transform: translate(0, -6px); } 100% { transform: translate(60vw, -40vh); } }
+
+/* Topo compacto (cabe com 📲 e 🔊 no celular) */
+.topbar { gap: 6px; }
+.topbar h1 { white-space: nowrap; }
+.currencies { gap: 4px; align-items: center; }
+.currencies span { white-space: nowrap; padding: 4px 6px; }
+#install-btn { white-space: nowrap; }
+@media (max-width: 560px) {
+  .topbar h1 { font-size: 14px; letter-spacing: 0; }
+  .currencies { font-size: 12px; }
+  .currencies span { padding: 3px 5px; }
+  #install-btn { padding: 3px 6px; font-size: 11px; }
+}
