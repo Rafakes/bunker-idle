@@ -41,15 +41,16 @@ export const PROFILES: Profile[] = [
  */
 export const TARGETS: Record<number, [number, number]> = {
   2: [1, 6],
-  3: [3, 12],
-  5: [8, 35],
+  // começo rápido de propósito (o jogador não pode ficar parado nos primeiros minutos)
+  3: [1, 12],
+  5: [4, 35],
   7: [20, 60],
   10: [40, 100],
   12: [80, 200],
   15: [200, 600],
 };
-/** O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto ×. */
-export const SPREAD = { azar: 1.8, sorte: 0.4 };
+/** O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto × (S/SS valem muito, mas sem quebrar o jogo). */
+export const SPREAD = { azar: 1.8, sorte: 0.3 };
 
 export interface PacingResult {
   profile: string;

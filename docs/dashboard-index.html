@@ -1,0 +1,323 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .rb { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .rb-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .rb-take { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); max-width: 62ch; }
+  .rb-take b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .rb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); }
+  .rb-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .rb-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0; }
+  .rb-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: var(--cds-gap-xs) 0 0; min-height: 1.3em; }
+  .rb-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; }
+  .rb-h { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+  .rb-chart { position: relative; min-height: 300px; }
+  .rb-chart svg { display: block; width: 100%; }
+  .rb-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+  .rb-chart .tick line { stroke: var(--cds-chart-grid); }
+  .rb-chart .domain { stroke: var(--cds-chart-axis); }
+  .rb-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-sm) 0 0; padding: 0; list-style: none; }
+  .rb-legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+  .rb-legend i.rb-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .rb-legend i.rb-band { height: 10px; opacity: .35; }
+  .rb-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 2; }
+  .rb-tip div { font-variant-numeric: tabular-nums; }
+  .rb-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-lg) 0; }
+  .rb-tablewrap { overflow-x: auto; }
+  .rb-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .rb-table th { text-align: left; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+  .rb-table td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+  .rb-table .rb-r { text-align: right; }
+  .rb-notes summary { cursor: pointer; color: var(--color-fg-muted); font-size: var(--cds-font-size-body); }
+  .rb-notes p, .rb-notes li { font-size: var(--cds-font-size-body); color: var(--color-fg-muted); max-width: 70ch; }
+</style>
+
+<div class="rb">
+  <header id="topo">
+    <h1 class="rb-title">Ritmo do Bunker Idle</h1>
+    <p class="rb-take dash-skeleton" data-draw="takeaway">—</p>
+  </header>
+
+  <section class="rb-kpis" id="numeros">
+    <div class="rb-card" id="card-jogadores">
+      <p class="rb-label">Jogadores ativos (últimos 7 dias)</p>
+      <p class="rb-num dash-skeleton" data-draw="kpi-players" data-source="active_players">—</p>
+      <p class="rb-sub">contas que abriram o jogo na semana</p>
+    </div>
+    <div class="rb-card" id="card-sessao">
+      <p class="rb-label">Sessão mediana (7 dias)</p>
+      <p class="rb-num dash-skeleton" data-draw="kpi-session" data-source="sessions" data-field="median_min" data-row="0">—</p>
+      <p class="rb-sub">minutos por visita ao jogo</p>
+    </div>
+    <div class="rb-card" id="card-zona10">
+      <p class="rb-label">Zona 10 · tempo ativo (simulador, perfil normal)</p>
+      <p class="rb-num dash-skeleton" data-draw="kpi-sim10" data-source="sim" data-field="normal" data-where="zona=10">—</p>
+      <p class="rb-sub">alvo: 40–100 min</p>
+    </div>
+    <div class="rb-card" id="card-zona10-real">
+      <p class="rb-label">Zona 10 · tempo ativo (jogadores reais, mediana)</p>
+      <p class="rb-num dash-skeleton" data-draw="kpi-real10" data-source="real_z10">—</p>
+      <p class="rb-sub" data-draw="kpi-real10-sub">—</p>
+    </div>
+  </section>
+
+  <section class="rb-card" id="curva">
+    <h2 class="rb-h">Minutos de jogo ativo até chegar a cada zona</h2>
+    <p class="rb-sub">Escala logarítmica. Linhas: o simulador com três sortes de heróis. Barras claras: a faixa alvo. Pontos: a mediana dos jogadores reais.</p>
+    <div class="rb-chart dash-skeleton" data-draw="curve" data-source="sim funnel"></div>
+    <ul class="rb-legend" data-source="sim funnel">
+      <li><i class="rb-band" data-draw="sw-band"></i>Faixa alvo</li>
+      <li><i data-draw="sw-azar"></i>Azarado (só tier C)</li>
+      <li><i data-draw="sw-normal"></i>Normal (C/B/A)</li>
+      <li><i data-draw="sw-sorte"></i>Sortudo (A/S/SS)</li>
+      <li><i class="rb-dot" data-draw="sw-real"></i>Jogadores reais (mediana)</li>
+    </ul>
+  </section>
+
+  <section class="rb-card" id="funil">
+    <h2 class="rb-h">Quantos jogadores chegaram a cada zona</h2>
+    <p class="rb-sub">Desde que a contagem começou (1 dez 2026). Uma queda forte entre duas zonas mostra onde o jogo trava.</p>
+    <div class="rb-chart dash-skeleton" data-draw="funnel" data-source="funnel"></div>
+  </section>
+
+  <section class="rb-card" id="parados">
+    <h2 class="rb-h">Onde os jogadores estão agora</h2>
+    <p class="rb-sub">Zona máxima de quem jogou nos últimos 7 dias, e há quantas horas, em média, não sobem de zona.</p>
+    <div class="rb-tablewrap">
+      <table class="rb-table" data-source="stuck" data-row-key="max_zone">
+        <thead><tr><th data-field="max_zone">Zona máxima</th><th class="rb-r" data-field="players">Jogadores</th><th class="rb-r" data-field="avg_hours_stuck">Horas sem subir (média)</th></tr></thead>
+        <tbody data-draw="stuck-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="rb-notes" id="como-ler">
+    <summary>Como ler estes números</summary>
+    <ul>
+      <li><b>Tempo ativo</b> conta só os minutos com o jogo aberto. O tempo offline não entra.</li>
+      <li><b>Simulador</b>: um bot joga de forma razoável (treina, fabrica, abre baús, constrói a base). Cada perfil é a mediana de 5 partidas. Ele não sabe usar a formação nem itens raros, então jogadores reais bons podem ser mais rápidos.</li>
+      <li><b>Faixa alvo</b>: o ritmo combinado para o perfil normal. Mais rápido que a faixa = fácil demais; mais lento = trava.</li>
+      <li>As contas criadas antes de 1 dez 2026 começam a contar a partir da primeira visita depois dessa data.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+  dash.loader('funnel', { description: 'Tira as linhas do texto que o Supabase devolve e converte os números.', fn: ({ answer }) => {
+    const s = typeof answer === 'string' ? answer : JSON.stringify(answer);
+    const m = s.match(/<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/);
+    const v = m ? JSON.parse(m[1]) : answer;
+    if (!Array.isArray(v)) throw new Error(s.slice(0, 300));
+    return v.map((r) => ({ zone: Number(r.zone), players: Number(r.players), active_min_median: r.active_min_median === null ? null : Number(r.active_min_median), active_min_p75: r.active_min_p75 === null ? null : Number(r.active_min_p75), wall_hours_median: r.wall_hours_median === null ? null : Number(r.wall_hours_median) }));
+  } });
+  dash.loader('stuck', { description: 'Tira as linhas do texto que o Supabase devolve e converte os números.', fn: ({ answer }) => {
+    const s = typeof answer === 'string' ? answer : JSON.stringify(answer);
+    const m = s.match(/<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/);
+    const v = m ? JSON.parse(m[1]) : answer;
+    if (!Array.isArray(v)) throw new Error(s.slice(0, 300));
+    return v.map((r) => ({ max_zone: Number(r.max_zone), players: Number(r.players), avg_hours_stuck: r.avg_hours_stuck === null ? null : Number(r.avg_hours_stuck) }));
+  } });
+  dash.loader('sessions', { description: 'Tira as linhas do texto que o Supabase devolve e converte os números.', fn: ({ answer }) => {
+    const s = typeof answer === 'string' ? answer : JSON.stringify(answer);
+    const m = s.match(/<untrusted-data-[^>]*>\s*([\s\S]*?)\s*<\/untrusted-data-/);
+    const v = m ? JSON.parse(m[1]) : answer;
+    if (!Array.isArray(v)) throw new Error(s.slice(0, 300));
+    return v.map((r) => ({ sessions: Number(r.sessions), median_min: r.median_min === null ? null : Number(r.median_min), avg_away_hours: r.avg_away_hours === null ? null : Number(r.avg_away_hours) }));
+  } });
+
+  dash.calc('active_players', {
+    title: 'Jogadores ativos',
+    description: 'Soma dos jogadores de todas as zonas na tabela "Onde os jogadores estão agora".',
+    inputs: ['stuck'],
+    fn: (stuck) => stuck.reduce((a, r) => a + Number(r.players || 0), 0),
+  });
+  dash.calc('real_z10', {
+    title: 'Zona 10 · mediana real',
+    description: 'Minutos ativos (mediana) dos jogadores reais até a zona 10; vazio enquanto ninguém chegou lá.',
+    inputs: ['funnel'],
+    fn: (funnel) => { const r = funnel.find((x) => Number(x.zone) === 10); return r && r.active_min_median !== null ? Number(r.active_min_median) : null; },
+  });
+</script>
+<script>
+  const fmtMin = (m) => (m === null || m === undefined || isNaN(m) ? '—' : m < 120 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1).replace('.', ',')} h`);
+  const okAll = (...ids) => ids.every((id) => dash.data(id).status === 'ok');
+  const settle = (el, ...ids) => { if (ids.every((id) => dash.data(id).status !== 'loading')) el.classList.remove('dash-skeleton'); };
+  const SERIES = [
+    { key: 'azarado', i: 0 },
+    { key: 'normal', i: 1 },
+    { key: 'sortudo', i: 2 },
+  ];
+  const REAL = 3;
+
+  dash.draw('sw-band', (el) => { el.style.background = 'var(--cds-chart-muted)'; });
+  dash.draw('sw-azar', (el) => { el.style.background = dash.colors[0]; });
+  dash.draw('sw-normal', (el) => { el.style.background = dash.colors[1]; });
+  dash.draw('sw-sorte', (el) => { el.style.background = dash.colors[2]; });
+  dash.draw('sw-real', (el) => { el.style.background = dash.colors[REAL]; });
+
+  dash.draw('kpi-players', (el) => {
+    const d = dash.data('active_players');
+    el.textContent = d.status === 'ok' && d.data !== null ? String(d.data) : d.status === 'error' ? 'erro' : '—';
+    settle(el, 'active_players');
+  });
+  dash.draw('kpi-session', (el) => {
+    const d = dash.data('sessions');
+    const r = d.status === 'ok' ? d.data[0] : null;
+    el.textContent = r && r.median_min !== null ? fmtMin(r.median_min) : d.status === 'error' ? 'erro' : '—';
+    settle(el, 'sessions');
+  });
+  dash.draw('kpi-sim10', (el) => {
+    const d = dash.data('sim');
+    const r = d.status === 'ok' ? d.data.find((x) => Number(x.zona) === 10) : null;
+    el.textContent = r ? fmtMin(Number(r.normal)) : d.status === 'error' ? 'erro' : '—';
+    settle(el, 'sim');
+  });
+  dash.draw('kpi-real10', (el) => {
+    const d = dash.data('real_z10');
+    el.textContent = d.status === 'ok' && d.data !== null ? fmtMin(d.data) : d.status === 'error' ? 'erro' : '—';
+    settle(el, 'real_z10');
+  });
+  dash.draw('kpi-real10-sub', (el) => {
+    const d = dash.data('real_z10');
+    el.textContent = d.status !== 'ok' ? '—' : d.data === null ? 'ainda ninguém chegou à zona 10' : 'alvo: 40–100 min';
+  });
+
+  dash.draw('takeaway', (el) => {
+    const sim = dash.data('sim'), fun = dash.data('funnel');
+    el.replaceChildren();
+    if (sim.status !== 'ok') { el.textContent = sim.status === 'error' ? 'Não deu para ler o simulador.' : '—'; settle(el, 'sim'); return; }
+    const rows = sim.data;
+    const off = rows.filter((r) => r.alvo_min !== null && r.normal !== null && (Number(r.normal) < Number(r.alvo_min) || Number(r.normal) > Number(r.alvo_max)));
+    const b = (txt, field, zona) => { const s = document.createElement('b'); s.textContent = txt; s.dataset.source = 'sim'; s.dataset.field = field; s.dataset.where = `zona=${zona}`; return s; };
+    const r10 = rows.find((r) => Number(r.zona) === 10), r15 = rows.find((r) => Number(r.zona) === 15);
+    el.append('No simulador, o perfil normal chega à zona 10 em ', b(fmtMin(Number(r10?.normal)), 'normal', 10), ' e à 15 em ', b(fmtMin(Number(r15?.normal)), 'normal', 15), off.length ? ` — ${off.length} zona(s) fora da faixa alvo. ` : ', dentro da faixa alvo em todas as zonas medidas. ');
+    if (fun.status === 'ok') {
+      const reached = fun.data.filter((r) => Number(r.players) > 0);
+      if (!reached.length) el.append('Ainda não há jogadores reais registados.');
+      else {
+        const top = reached.reduce((a, r) => (Number(r.zone) > Number(a.zone) ? r : a));
+        const s = document.createElement('b'); s.textContent = String(top.zone); s.dataset.source = 'funnel'; s.dataset.field = 'zone'; s.dataset.where = `zone=${top.zone}`;
+        el.append('O jogador real mais avançado chegou à zona ', s, '.');
+      }
+    }
+    settle(el, 'sim', 'funnel');
+  });
+
+  dash.draw('curve', {
+    mount: (el) => {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Minutos de jogo ativo até cada zona: simulador com três perfis, faixa alvo e jogadores reais');
+      const tip = d3.select(el).append('div').attr('class', 'rb-tip').style('display', 'none');
+      return { svg, tip };
+    },
+    update: (el, { svg, tip }) => {
+      const sim = dash.data('sim'), fun = dash.data('funnel');
+      el.querySelectorAll('.rb-empty').forEach((n) => n.remove());
+      if (sim.status !== 'ok') {
+        svg.selectAll('*').remove();
+        if (sim.status === 'error') d3.select(el).append('p').attr('class', 'rb-empty').text('Não deu para carregar o simulador.');
+        settle(el, 'sim');
+        return;
+      }
+      el.classList.remove('dash-skeleton');
+      const rows = sim.data.map((r) => ({ zona: +r.zona, alvo_min: r.alvo_min === null ? null : +r.alvo_min, alvo_max: r.alvo_max === null ? null : +r.alvo_max, azarado: r.azarado === null ? null : +r.azarado, normal: r.normal === null ? null : +r.normal, sortudo: r.sortudo === null ? null : +r.sortudo }));
+      const real = fun.status === 'ok' ? fun.data.filter((r) => r.active_min_median !== null && +r.active_min_median > 0).map((r) => ({ zona: +r.zone, v: +r.active_min_median, n: +r.players })) : [];
+      const W = Math.max(280, el.clientWidth), H = 300, m = { t: 12, r: 14, b: 32, l: 46 };
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+      svg.selectAll('*').remove();
+      const zMax = d3.max(rows, (r) => r.zona) || 15;
+      const x = d3.scaleLinear().domain([1.5, zMax + 0.5]).range([m.l, W - m.r]);
+      const vals = rows.flatMap((r) => [r.alvo_min, r.alvo_max, r.azarado, r.normal, r.sortudo]).concat(real.map((r) => r.v)).filter((v) => v !== null && v > 0);
+      const y = d3.scaleLog().domain([Math.max(0.8, d3.min(vals) * 0.8), d3.max(vals) * 1.25]).range([H - m.b, m.t]);
+      const ticks = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200].filter((t) => t >= y.domain()[0] && t <= y.domain()[1]);
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.min(zMax, W < 420 ? 7 : 15)).tickFormat((d) => `z${d}`).tickSizeOuter(0));
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues(ticks).tickFormat((d) => (d < 120 ? `${d}m` : `${d / 60}h`)).tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+      const bw = Math.max(6, Math.min(18, (x(3) - x(2)) * 0.45));
+      svg.append('g').selectAll('rect').data(rows.filter((r) => r.alvo_min !== null)).join('rect')
+        .attr('x', (r) => x(r.zona) - bw / 2).attr('width', bw)
+        .attr('y', (r) => y(r.alvo_max)).attr('height', (r) => y(r.alvo_min) - y(r.alvo_max))
+        .attr('rx', 3).style('fill', 'var(--cds-chart-muted)').style('opacity', 0.35);
+      for (const s of SERIES) {
+        const pts = rows.filter((r) => r[s.key] !== null);
+        svg.append('path').datum(pts).attr('fill', 'none').style('stroke', dash.colors[s.i]).attr('stroke-width', s.key === 'normal' ? 2.5 : 1.75)
+          .attr('d', d3.line().x((r) => x(r.zona)).y((r) => y(r[s.key])));
+      }
+      svg.append('g').selectAll('circle').data(real).join('circle').attr('cx', (r) => x(r.zona)).attr('cy', (r) => y(r.v)).attr('r', 4.5).style('fill', dash.colors[REAL]).style('stroke', 'var(--color-bg)').attr('stroke-width', 1.5);
+      const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-reference)').style('display', 'none');
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px] = d3.pointer(ev);
+          const z = Math.round(x.invert(px));
+          const r = rows.find((q) => q.zona === z);
+          if (!r) { tip.style('display', 'none'); guide.style('display', 'none'); return; }
+          const rr = real.find((q) => q.zona === z);
+          guide.attr('x1', x(z)).attr('x2', x(z)).style('display', null);
+          tip.selectAll('*').remove();
+          tip.append('div').style('font-weight', 600).text(`Zona ${z}`);
+          if (r.alvo_min !== null) tip.append('div').text(`Alvo: ${fmtMin(r.alvo_min)} – ${fmtMin(r.alvo_max)}`);
+          tip.append('div').text(`Azarado: ${fmtMin(r.azarado)}`);
+          tip.append('div').text(`Normal: ${fmtMin(r.normal)}`);
+          tip.append('div').text(`Sortudo: ${fmtMin(r.sortudo)}`);
+          tip.append('div').text(rr ? `Reais: ${fmtMin(rr.v)} (${rr.n} jogador${rr.n === 1 ? '' : 'es'})` : 'Reais: sem dados');
+          const tw = tip.node().offsetWidth || 160;
+          const left = Math.min(Math.max(0, x(z) + 12), el.clientWidth - tw - 4);
+          tip.style('left', `${x(z) + 12 + tw > el.clientWidth ? Math.max(0, x(z) - tw - 12) : left}px`).style('top', '16px').style('display', null);
+        })
+        .on('pointerleave', () => { tip.style('display', 'none'); guide.style('display', 'none'); });
+    },
+  });
+
+  dash.draw('funnel', {
+    mount: (el) => {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Número de jogadores que chegaram a cada zona');
+      const tip = d3.select(el).append('div').attr('class', 'rb-tip').style('display', 'none');
+      return { svg, tip };
+    },
+    update: (el, { svg, tip }) => {
+      const d = dash.data('funnel');
+      el.querySelectorAll('.rb-empty').forEach((n) => n.remove());
+      svg.selectAll('*').remove();
+      if (d.status !== 'ok') {
+        if (d.status === 'error') d3.select(el).append('p').attr('class', 'rb-empty').text('Não deu para carregar os jogadores.');
+        settle(el, 'funnel');
+        return;
+      }
+      el.classList.remove('dash-skeleton');
+      const rows = d.data.map((r) => ({ zone: +r.zone, players: +r.players, med: r.active_min_median === null ? null : +r.active_min_median }));
+      if (!rows.length) { d3.select(el).append('p').attr('class', 'rb-empty').text('Ainda nenhum jogador passou da zona 1 desde que a contagem começou.'); svg.attr('height', 0); return; }
+      const W = Math.max(280, el.clientWidth), H = 260, m = { t: 18, r: 10, b: 30, l: 36 };
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+      const x = d3.scaleBand().domain(rows.map((r) => r.zone)).range([m.l, W - m.r]).padding(0.25);
+      const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.players) || 1]).nice().range([H - m.b, m.t]);
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickFormat((z) => `z${z}`).tickSizeOuter(0));
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(Math.min(5, y.domain()[1])).tickFormat(d3.format('d')).tickSize(-(W - m.l - m.r))).call((g) => g.select('.domain').remove());
+      svg.append('g').selectAll('rect').data(rows).join('rect')
+        .attr('x', (r) => x(r.zone)).attr('width', x.bandwidth()).attr('y', (r) => y(r.players)).attr('height', (r) => y(0) - y(r.players)).attr('rx', 3)
+        .style('fill', dash.colors[0])
+        .on('pointermove', (ev, r) => {
+          tip.selectAll('*').remove();
+          tip.append('div').style('font-weight', 600).text(`Zona ${r.zone}`);
+          tip.append('div').text(`${r.players} jogador${r.players === 1 ? '' : 'es'}`);
+          tip.append('div').text(`Mediana: ${fmtMin(r.med)} ativos`);
+          const tw = tip.node().offsetWidth || 140;
+          const cx = x(r.zone) + x.bandwidth() / 2;
+          tip.style('left', `${Math.min(Math.max(0, cx - tw / 2), el.clientWidth - tw - 4)}px`).style('top', '4px').style('display', null);
+        })
+        .on('pointerleave', () => tip.style('display', 'none'));
+      if (x.bandwidth() > 18) svg.append('g').selectAll('text').data(rows).join('text').attr('x', (r) => x(r.zone) + x.bandwidth() / 2).attr('y', (r) => y(r.players) - 4).attr('text-anchor', 'middle').text((r) => r.players);
+    },
+  });
+
+  dash.draw('stuck-rows', (tb) => {
+    const d = dash.data('stuck');
+    tb.replaceChildren();
+    const row = (cells) => { const tr = document.createElement('tr'); cells.forEach(([t, cls]) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.append(td); }); return tr; };
+    if (d.status === 'error') { tb.append(row([['Não deu para carregar.', '']])); return; }
+    if (d.status !== 'ok') return;
+    if (!d.data.length) { tb.append(row([['Ninguém jogou nos últimos 7 dias.', '']])); return; }
+    for (const r of d.data) {
+      const tr = row([[String(r.max_zone), ''], [String(r.players), 'rb-r'], [r.avg_hours_stuck === null ? '—' : String(r.avg_hours_stuck).replace('.', ','), 'rb-r']]);
+      tr.dataset.key = String(r.max_zone);
+      tb.append(tr);
+    }
+  });
+</script>

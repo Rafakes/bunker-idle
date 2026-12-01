@@ -54,3 +54,16 @@ left join lateral (
   select max(created_at) as last_zone_at from public.reward_log r where r.user_id = s.user_id and r.kind = 'zone'
 ) z on true
 order by max_zone;
+
+-- (aplicado em seguida) stuck_now só conta saves da versão atual
+create or replace view analytics.stuck_now as
+select s.user_id,
+       (s.state->>'maxZone')::int as max_zone,
+       round(extract(epoch from (now() - coalesce(greatest(z.last_zone_at, s.run_start), s.created_at))) / 3600, 1) as hours_since_new_zone,
+       round(extract(epoch from (now() - s.last_tick)) / 3600, 1) as hours_since_seen
+from public.saves s
+left join lateral (
+  select max(created_at) as last_zone_at from public.reward_log r where r.user_id = s.user_id and r.kind = 'zone'
+) z on true
+where coalesce((s.state->>'version')::int, 1) >= 4
+order by max_zone;

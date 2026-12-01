@@ -67,7 +67,8 @@ export const BALANCE = {
     /** começo mais suave: vida e ataque dos zumbis nas zonas 1 a 4 */
     /** vida base de todos os zumbis (afina o ritmo sem mexer na curva) */
     zombieHpMult: 2,
-    earlyHp: [0.35, 0.42, 0.6, 0.8],
+    // zonas 1–4 mais leves (com zombieHpMult 2): um herói sozinho, sem treinar, passa a zona 1 em ~2–4 min
+    earlyHp: [0.18, 0.24, 0.4, 0.6],
     earlyAtk: [0.6, 0.75, 0.9, 1],
     anomalousChance: 0.01,
   },

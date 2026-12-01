@@ -44,7 +44,7 @@ export const HEROES: HeroDef[] = [
     passives: [{ id: 'chain', name: 'Faísca em Cadeia', value: 0.4, text: 'Ataques pulam para outro zumbi com 40% do dano.' }] },
   { id: 'dita', name: 'Vó Dita', heroClass: 'medico', profession: 'farmaceutico', element: 'gelo', rarity: 'raro',
     baseHp: 200, baseAtk: 10, atkSpeed: 1.2, crit: 0, critMult: 1.5, dodge: 0, baseDef: 10,
-    skill: { name: 'Chá Milagroso', kind: 'healAll', cd: 7, mult: 1.5, pct: 0.08, text: 'Cura TODA a equipe (1,5× ataque + 8% da vida) e tira veneno.' },
+    skill: { name: 'Chá Milagroso', kind: 'healAll', cd: 6, mult: 1.5, pct: 0.12, text: 'Cura TODA a equipe (1,5× ataque + 12% da vida), tira veneno.' },
     passives: [{ id: 'teamRegen', name: 'Sopa da Vó', value: 0.006, text: 'A equipe regenera 0,6% da vida por segundo.' }] },
   { id: 'caio', name: 'Caio', heroClass: 'guarda', profession: 'eletricista', element: 'fogo', rarity: 'raro',
     baseHp: 340, baseAtk: 12, atkSpeed: 1.2, crit: 0.05, critMult: 1.5, dodge: 0, baseDef: 25,
