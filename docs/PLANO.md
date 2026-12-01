@@ -225,7 +225,8 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 ---
 
 ## 10b. Progressão (save v3, dez/2026)
-- **Início:** o jogador escolhe 1 de 3 heróis (Bruno, Lia ou Tiago). Saves antigos recomeçam.
+- **Início:** a conta nova abre o **Baú do Sobrevivente**: 1 herói aleatório, Comum (75%) ou Incomum (25%), sem médicos.
+- **14 heróis em 5 raridades:** 5 Comuns, 2 Incomuns (Zé, Duda), 3 Raros, 2 Épicos (zona 8+), 2 Lendários (Fênix, Coronel Vaz; zona 15+). Baú de herói: Comum 50 · Incomum 30 · Raro 15 · Épico 5 · Lendário 1.
 - **Equipe:** 3 vagas; **5 a partir da zona 10**.
 - **Baús de herói 🧑‍🚀:** prêmios de zona (3, 7, 11, 15, 20), chefes (2%), anômalos (1%), bônus das missões. Com vaga livre dão sempre herói novo; repetidos viram **🧩 fragmentos** (pedidos na promoção ★: 3×★ atual).
 - **Receitas:** começa só com 4 básicas (Taco, Jaqueta Rasgada, Pulseira, Lanterna). As outras saem de **📜 baús de receitas** (zonas 2, 4, 6, 9, 13, 18; chefes 20%; anômalos 8%) e de baús do Bunker.
