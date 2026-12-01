@@ -89,11 +89,36 @@ function rerender() {
   });
 }
 
-// O painel atualiza no máximo 1x/segundo, para não "roubar" toques.
+// O painel só se redesenha quando algo visível mudou, e nunca a meio de um toque.
 let dirty = false;
+let lastSig = '';
+let touchBusyUntil = 0;
+panel.addEventListener('pointerdown', () => (touchBusyUntil = Infinity));
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave'])
+  panel.addEventListener(ev, () => (touchBusyUntil = performance.now() + 500));
+
+function panelSignature(): string {
+  const s = ctrl.state;
+  if (tab === 'team') {
+    return JSON.stringify([
+      s.teamIds,
+      s.equipment,
+      s.items.length,
+      Object.entries(s.heroes).map(([id, h]) => [id, h.level, Math.floor((h.xp / BALANCE.xp.toNext(h.level)) * 10), s.gold >= BALANCE.xp.trainCost(h.level)]),
+    ]);
+  }
+  if (tab === 'materials') return JSON.stringify([s.materials, Math.floor(Math.log10(s.gold + 1) * 4)]);
+  return '';
+}
+
 setInterval(() => {
-  if (dirty && (tab === 'materials' || tab === 'team')) rerender();
+  if (!dirty || performance.now() < touchBusyUntil) return;
   dirty = false;
+  const sig = panelSignature();
+  if (sig && sig !== lastSig) {
+    lastSig = sig;
+    rerender();
+  } else refreshHud();
 }, 1000);
 
 document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
