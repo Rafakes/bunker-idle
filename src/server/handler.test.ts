@@ -123,3 +123,24 @@ describe('servidor', () => {
     expect(client.state.gold).toBe(end.row.state.gold);
   });
 });
+
+describe('servidor (etapa 2)', () => {
+  it('conta nova recebe missões do dia; abrir baú pelo servidor reproduz igual', () => {
+    const s = strongState();
+    s.chests = { madeira: 0, ferro: 2, ouro: 0 };
+    const a = handleRequest(null, { op: 'sync', localState: s }, T0, rand);
+    expect(a.row.state.daily?.missions).toHaveLength(3);
+    const b = handleRequest(a.row, { op: 'action', seed: a.response.seed, t: 2000, action: { type: 'openChest', tier: 'ferro' } }, T0 + 2000, rand);
+    expect(b.response.result?.type).toBe('openChest');
+    const client = clientView(b.response, T0 + 2000);
+    expect(client.state.materials).toEqual(b.row.state.materials);
+    expect(client.state.chests.ferro).toBe(1);
+  });
+
+  it('virar o dia gera missões novas', () => {
+    const a = handleRequest(null, { op: 'sync' }, T0, rand);
+    const day1 = a.row.state.daily!.day;
+    const b = handleRequest(a.row, { op: 'sync' }, T0 + 24 * 3600 * 1000, rand);
+    expect(b.row.state.daily!.day).not.toBe(day1);
+  });
+});

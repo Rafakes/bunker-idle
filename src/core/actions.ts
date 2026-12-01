@@ -10,11 +10,16 @@ import type { Rng } from './rng';
 import { challengeBoss, heroDef, toggleTeamMember, trainHero, type GameState } from './state';
 import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
 import { enhance, EnhanceError } from './enhance';
+import { ChestError, openChest, type ChestRewards } from './chests';
+import { claimMission, MissionError, track } from './progress';
+import type { ChestTier } from '../data/types';
 import type { Item } from '../data/types';
 
 export type Action =
   | { type: 'synth'; recipeId: string; catalysts: string[] }
   | { type: 'enhance'; uid: string }
+  | { type: 'openChest'; tier: ChestTier }
+  | { type: 'claimMission'; id: string }
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'train'; heroId: string }
@@ -28,12 +33,14 @@ export type Action =
 export type ActionResult =
   | { type: 'synth'; item: Item }
   | { type: 'enhance'; success: boolean; plus: number }
+  | { type: 'openChest'; rewards: ChestRewards }
+  | { type: 'claim'; chest: ChestTier; gold: number }
   | { type: 'dismantle'; gold: number; materials: Record<string, number> }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
 
 /** Ações que usam sorte: o navegador espera pelo servidor para saber o resultado. */
-export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker']);
+export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
 export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss']);
@@ -59,6 +66,13 @@ export function parseAction(raw: unknown): Action {
       return { type: 'synth', recipeId: str('recipeId'), catalysts: strArr('catalysts', MAX_CATALYSTS) };
     case 'enhance':
       return { type: 'enhance', uid: str('uid') };
+    case 'openChest': {
+      const t = str('tier');
+      if (!['madeira', 'ferro', 'ouro'].includes(t)) fail('Baú inválido');
+      return { type: 'openChest', tier: t as ChestTier };
+    }
+    case 'claimMission':
+      return { type: 'claimMission', id: str('id') };
     case 'refine':
       return { type: 'refine', id: str('id') };
     case 'dismantle':
@@ -92,16 +106,34 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
   switch (action.type) {
     case 'synth':
       try {
-        return { type: 'synth', item: craft(state, action.recipeId, action.catalysts, rng) };
+        const item = craft(state, action.recipeId, action.catalysts, rng);
+        track(state, 'craft');
+        return { type: 'synth', item };
       } catch (e) {
         if (e instanceof CraftError) fail(e.message);
         throw e;
       }
     case 'enhance':
       try {
-        return { type: 'enhance', ...enhance(state, action.uid, rng) };
+        const r = enhance(state, action.uid, rng);
+        track(state, 'enhance');
+        return { type: 'enhance', ...r };
       } catch (e) {
         if (e instanceof EnhanceError) fail(e.message);
+        throw e;
+      }
+    case 'openChest':
+      try {
+        return { type: 'openChest', rewards: openChest(state, action.tier, rng) };
+      } catch (e) {
+        if (e instanceof ChestError) fail(e.message);
+        throw e;
+      }
+    case 'claimMission':
+      try {
+        return { type: 'claim', ...claimMission(state, action.id) };
+      } catch (e) {
+        if (e instanceof MissionError) fail(e.message);
         throw e;
       }
     case 'refine': {
@@ -141,7 +173,9 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
       return { type: 'ok' };
     case 'bunker':
       try {
-        return { type: 'bunker', result: enterBunker(state, action.typeId, rng, now) };
+        const result = enterBunker(state, action.typeId, rng, now);
+        track(state, 'bunker');
+        return { type: 'bunker', result };
       } catch (e) {
         fail((e as Error).message);
       }

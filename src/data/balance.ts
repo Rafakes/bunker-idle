@@ -22,6 +22,9 @@ export const BALANCE = {
 
   market: { feePercent: 10 },
 
+  /** Baús que caem em combate: chefe dá sempre um (madeira ou ferro); anômalo às vezes. */
+  chestDrop: { bossFerro: 0.3, anomalous: 0.5 },
+
   /** Chance de cair uma planta nova (receita) — só de inimigos fortes. */
   blueprint: { boss: 0.25, anomalous: 0.05, bunkerFerro: 0.35, bunkerOuro: 1 },
 

@@ -38,7 +38,8 @@ export const TOTAL_ROOMS = ROOM_WAVES.length;
 export const BUNKER_ZONE_OFFSET = 3;
 const MAX_SECONDS = 6 * 60;
 
-export type ChestTier = 'madeira' | 'ferro' | 'ouro';
+export type { ChestTier } from '../data/types';
+import type { ChestTier } from '../data/types';
 
 export interface BunkerRewards {
   gold: number;

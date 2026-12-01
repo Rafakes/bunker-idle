@@ -283,3 +283,51 @@ describe('aprimorar (etapa 1)', () => {
     expect(s.blueprints.length).toBe(4 + got);
   });
 });
+
+import { openChest } from './chests';
+import { addChest, CHEST_CAP, claimMission, ensureDaily, pendingCount, track } from './progress';
+
+describe('baús e missões (etapa 2)', () => {
+  it('chefe dá sempre um baú; anômalo às vezes', () => {
+    const s = newGame();
+    const rng = createRng(11);
+    for (let i = 0; i < 10; i++) expect(onKill(s, 'boss', rng).chest).not.toBeNull();
+    expect(s.chests.madeira + s.chests.ferro).toBe(10);
+  });
+
+  it('depósito de baús tem limite', () => {
+    const s = newGame();
+    for (let i = 0; i < CHEST_CAP; i++) addChest(s, 'madeira');
+    expect(addChest(s, 'madeira')).toBe(false);
+  });
+
+  it('abrir baú de ouro dá materiais, ouro e item', () => {
+    const s = newGame();
+    s.zone = 8;
+    s.chests.ouro = 1;
+    const r = openChest(s, 'ouro', createRng(3));
+    expect(s.chests.ouro).toBe(0);
+    expect(r.items).toHaveLength(1);
+    expect(r.gold).toBeGreaterThan(0);
+    expect(Object.values(r.materials).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(12);
+    expect(() => openChest(s, 'ouro', createRng(3))).toThrow();
+  });
+
+  it('missões: 3 por dia, progridem, dão baú; completar tudo dá baú de ouro', () => {
+    const s = newGame();
+    ensureDaily(s, Date.UTC(2026, 11, 1, 15), createRng(1));
+    expect(s.daily!.missions).toHaveLength(3);
+    expect(ensureDaily(s, Date.UTC(2026, 11, 1, 16), createRng(1))).toBe(false); // mesmo dia
+    for (const m of s.daily!.missions) {
+      expect(() => claimMission(s, m.id)).toThrow('não completa');
+      track(s, m.kind, m.target);
+    }
+    expect(pendingCount(s)).toBe(3);
+    for (const m of s.daily!.missions) claimMission(s, m.id);
+    expect(s.chests.ferro).toBe(3);
+    claimMission(s, 'all');
+    expect(s.chests.ouro).toBe(1);
+    expect(() => claimMission(s, 'all')).toThrow();
+    expect(ensureDaily(s, Date.UTC(2026, 11, 2, 15), createRng(1))).toBe(true); // dia seguinte
+  });
+});

@@ -2,15 +2,20 @@ import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
 import { recipeById } from '../data/recipes';
 import { closeModal, fmt, itemCard, openModal } from './common';
+import type { ChestTier, Item } from '../data/types';
 
-const CHEST_LABEL = { madeira: 'Baú de Madeira', ferro: 'Baú de Ferro', ouro: 'Baú de Ouro' } as const;
+export const CHEST_LABEL = { madeira: 'Baú de Madeira', ferro: 'Baú de Ferro', ouro: 'Baú de Ouro' } as const;
 
-/** Modal do baú: toque para abrir → treme → prêmios aparecem um a um. */
-export function showChest(result: BunkerResult, onClose: () => void) {
-  const type = bunkerType(result.typeId);
-  const r = result.rewards;
-  const won = result.roomsCleared >= TOTAL_ROOMS;
+export interface RevealRewards {
+  chest: ChestTier;
+  gold: number;
+  materials: Record<string, number>;
+  items: Item[];
+  blueprint?: string | null;
+}
 
+/** Modal genérico do baú: toque para abrir → treme → prêmios aparecem um a um. */
+export function revealChest(title: string, subtitle: string, r: RevealRewards, onClose: () => void) {
   const rewards = [
     `<li class="reveal"><span>🪙 Ouro</span><b>+${fmt(r.gold)}</b></li>`,
     ...Object.entries(r.materials).map(
@@ -22,8 +27,8 @@ export function showChest(result: BunkerResult, onClose: () => void) {
   if (bp) rewards.unshift(`<li class="reveal blueprint"><span>📜 Planta nova!</span><b>${bp.icon} ${bp.name}</b></li>`);
 
   openModal(
-    `<h2>${type.icon} ${type.name}</h2>
-     <p class="muted">${won ? '🏆 Chefe derrotado!' : `A equipe caiu na sala ${result.roomsCleared + 1}`} · Salas ${result.roomsCleared}/${TOTAL_ROOMS}</p>
+    `<h2>${title}</h2>
+     ${subtitle ? `<p class="muted">${subtitle}</p>` : ''}
      <button class="chest chest-${r.chest}" id="chest-btn" aria-label="Abrir baú">
        <span class="chest-icon">🧰</span>
        <span class="chest-label">${CHEST_LABEL[r.chest]}</span>
@@ -54,5 +59,17 @@ export function showChest(result: BunkerResult, onClose: () => void) {
         onClose();
       });
     },
+  );
+}
+
+/** Baú do fim do Bunker. */
+export function showChest(result: BunkerResult, onClose: () => void) {
+  const type = bunkerType(result.typeId);
+  const won = result.roomsCleared >= TOTAL_ROOMS;
+  revealChest(
+    `${type.icon} ${type.name}`,
+    `${won ? '🏆 Chefe derrotado!' : `A equipe caiu na sala ${result.roomsCleared + 1}`} · Salas ${result.roomsCleared}/${TOTAL_ROOMS}`,
+    result.rewards,
+    onClose,
   );
 }

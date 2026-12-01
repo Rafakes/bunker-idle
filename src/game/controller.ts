@@ -10,6 +10,7 @@ import type { BattleEvent } from '../core/combat';
 import { createRng } from '../core/rng';
 import { GameSession, type LoggedAction } from '../core/session';
 import { load, offlineProgress, save, type GameState } from '../core/state';
+import { ensureDaily } from '../core/progress';
 import type { GameResponse, OfflineSummary } from '../server/handler';
 import { callGame, ensureSession, NetworkError } from '../net/api';
 
@@ -79,6 +80,7 @@ export class GameController {
   private startLocal() {
     const s = load();
     const offline = offlineProgress(s);
+    ensureDaily(s, Date.now(), Math.random);
     this.session = new GameSession(s, (Math.random() * 2 ** 31) | 0);
     this.windowStartLocal = performance.now();
     this.setMode('local');
@@ -177,6 +179,7 @@ export class GameController {
   }
 
   private actLocal(action: Action): ActOutcome {
+    ensureDaily(this.session.state, Date.now(), Math.random);
     try {
       const result = this.session.apply({ t: this.session.elapsedMs, at: Date.now(), action, rolls: [] }, this.localRng);
       save(this.session.state);

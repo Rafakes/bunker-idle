@@ -12,6 +12,7 @@ import { ActionError, parseAction, recordingRng, type ActionResult } from '../co
 import { SLOTS } from '../core/items';
 import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
 import { migrate, newGame, offlineProgress, type GameState } from '../core/state';
+import { ensureDaily, todayKey } from '../core/progress';
 import { BALANCE, RARITY_ORDER } from '../data/balance';
 import type { Item } from '../data/types';
 import { recipeById } from '../data/recipes';
@@ -76,6 +77,9 @@ export function sanitizeImport(raw: unknown): GameState {
   const s = migrate((raw && typeof raw === 'object' ? raw : {}) as Partial<GameState>);
   const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
   s.credits = 0;
+  // Baús e missões só se ganham no servidor: o jogo local entra com poucos baús e sem missões
+  s.chests = { madeira: num(s.chests?.madeira, 5), ferro: num(s.chests?.ferro, 2), ouro: 0 };
+  s.daily = null;
   s.zone = Math.max(1, num(s.zone, 30));
   s.wave = Math.max(1, num(s.wave, BALANCE.wavesPerZone));
   s.gold = num(s.gold, 1_000_000);
@@ -124,6 +128,7 @@ export function handleRequest(
     const imported = !!req.localState;
     const state = imported ? sanitizeImport(req.localState) : newGame();
     state.lastSeen = now;
+    ensureDaily(state, now, random);
     row = { state, window_state: state, battle_seed: newSeed(random), window_start: now, window_actions: [], imported, last_tick: now };
     logs.push({ kind: imported ? 'create_import' : 'create', payload: { zone: state.zone } });
   } else {
@@ -162,8 +167,12 @@ export function handleRequest(
     rotate = true;
   }
 
+  // Dia novo (meia-noite de Brasília): recomeça a janela para gerar as missões
+  if (session.state.daily?.day !== todayKey(new Date(now))) rotate = true;
+
   if (rotate) {
     row.window_state = structuredClone(session.state);
+    ensureDaily(row.window_state, now, random);
     row.battle_seed = newSeed(random);
     row.window_start = now;
     row.window_actions = [];
@@ -221,5 +230,7 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
   if (r.type === 'dismantle') return { gold: r.gold };
+  if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
+  if (r.type === 'claim') return { chest: r.chest, gold: r.gold };
   return {};
 }

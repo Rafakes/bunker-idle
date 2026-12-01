@@ -2,6 +2,8 @@ import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
 import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
+import { addChest, emptyChests, track, type Chests, type Daily } from './progress';
+import type { ChestTier } from '../data/types';
 import { Battle, type TeamMember } from './combat';
 import { heroBonus } from './items';
 import { rollKill, tierForZone, type DropHero, type KillKind, type KillLoot } from './drops';
@@ -30,6 +32,10 @@ export interface GameState {
   pity: number;
   /** receitas (plantas) conhecidas */
   blueprints: string[];
+  /** baús guardados por abrir */
+  chests: Chests;
+  /** missões do dia */
+  daily: Daily | null;
   lastBunkerDay: string | null;
   lastSeen: number;
   seed: number;
@@ -54,6 +60,8 @@ export function newGame(): GameState {
     equipment: {},
     pity: 0,
     blueprints: [...STARTING_RECIPES],
+    chests: emptyChests(),
+    daily: null,
     lastBunkerDay: null,
     lastSeen: Date.now(),
     seed: Math.floor(Math.random() * 2 ** 31),
@@ -126,13 +134,24 @@ export function onKill(state: GameState, kind: KillKind, rng: Rng) {
   if (kind !== 'common' && rng() < BALANCE.blueprint[kind]) {
     blueprint = grantBlueprint(state, Math.min(4, tierForZone(state.zone) + (kind === 'boss' ? 1 : 0)) as Tier, rng);
   }
+  // Baús: chefe dá sempre um; anômalo às vezes
+  let chest: ChestTier | null = null;
+  if (kind === 'boss') chest = rng() < BALANCE.chestDrop.bossFerro ? 'ferro' : 'madeira';
+  else if (kind === 'anomalous' && rng() < BALANCE.chestDrop.anomalous) chest = 'madeira';
+  if (chest && !addChest(state, chest)) chest = null;
+
+  track(state, 'kill');
+  track(state, 'gold', loot.gold);
+  if (kind === 'anomalous') track(state, 'anomalous');
+
   const mult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
   const leveled = grantXp(state, BALANCE.xp.perKill * state.zone * mult);
-  return { loot, leveled, blueprint };
+  return { loot, leveled, blueprint, chest };
 }
 
 export function onWaveCleared(state: GameState, wasBoss: boolean) {
   if (wasBoss) {
+    track(state, 'boss');
     state.zone++;
     state.wave = 1;
     state.farmMode = false;
@@ -229,6 +248,8 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
   });
   state.bunkerKeys = Math.min(BALANCE.bunkerKey.maxStored, state.bunkerKeys + Math.round(keys * factor));
   grantXp(state, BALANCE.xp.perKill * state.zone * kills).forEach((id) => leveled.add(id));
+  track(state, 'kill', kills);
+  track(state, 'gold', state.gold - before.gold);
 
   const materials: Record<string, number> = {};
   for (const [id, n] of Object.entries(state.materials)) {
@@ -247,8 +268,8 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
 
 // ───────── Bunker diário ─────────
 
-export const todayKey = (d = new Date()) =>
-  d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // reset 00:00 de Brasília
+export { todayKey } from './progress';
+import { todayKey } from './progress';
 
 export function canEnterBunker(state: GameState, now = Date.now()) {
   return state.lastBunkerDay !== todayKey(new Date(now)) || state.bunkerKeys > 0;
@@ -282,6 +303,8 @@ export function migrate(old: Partial<GameState>): GameState {
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
   s.items = old.items ?? [];
+  s.chests = { ...emptyChests(), ...(old.chests ?? {}) };
+  s.daily = old.daily ?? null;
   s.blueprints = Array.from(new Set([...STARTING_RECIPES, ...((old.blueprints ?? []) as string[]).filter((id) => RECIPES.some((r) => r.id === id))]));
   s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
   if (s.teamIds.length === 0) s.teamIds = base.teamIds;

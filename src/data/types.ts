@@ -51,3 +51,5 @@ export interface Item {
 
 export type StatKey = 'atk' | 'def' | 'hp' | 'speed' | 'heal' | 'dropBonus';
 export type ItemStats = Partial<Record<StatKey, number>>;
+
+export type ChestTier = 'madeira' | 'ferro' | 'ouro';

@@ -14,6 +14,8 @@ import { openModal, closeModal } from './ui/common';
 import { offlineSummaryHtml, renderPanel, type Tab } from './ui/panels';
 import { supabase } from './net/api';
 import { recipeById } from './data/recipes';
+import { pendingCount, totalChests } from './core/progress';
+import { showDaily } from './ui/daily';
 
 const ctrl = new GameController();
 let tab: Tab = 'team';
@@ -37,8 +39,24 @@ function checkNewBlueprints() {
   knownBlueprints = bps.length;
 }
 
+/** Baús guardados: quando aumentam a lutar, avisa. */
+let knownChests = -1;
+function checkNewChests() {
+  const c = ctrl.state.chests;
+  const n = totalChests(c);
+  if (knownChests >= 0 && n > knownChests) {
+    toast(`🎁 Caiu um baú! Abra no botão 🎁`);
+    const b = $('daily-btn');
+    b.classList.remove('pop');
+    void b.offsetWidth;
+    b.classList.add('pop');
+  }
+  knownChests = n;
+}
+
 async function act(action: Action) {
   const out = await ctrl.act(action);
+  knownChests = totalChests(ctrl.state.chests);
   knownBlueprints = ctrl.state.blueprints.length; // plantas vindas de ações (ex.: Bunker) aparecem no baú
   if (!out.ok) toast(out.error);
   rerender();
@@ -79,6 +97,10 @@ function refreshHud() {
   $('gold').textContent = `🪙 ${(state.gold - pendingGold).toLocaleString('pt-BR')}`;
   $('credits').textContent = `💠 ${state.credits}`;
   $('keys').textContent = `🗝️ ${state.bunkerKeys}`;
+  const pending = pendingCount(state);
+  const badge = $('daily-badge');
+  badge.hidden = pending === 0;
+  badge.textContent = String(pending);
   $('power').textContent = `⚡ ${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}`;
   const net = $('net-btn');
   net.textContent = ctrl.mode === 'online' ? (ctrl.connectionLost ? '🟠' : '🟢') : ctrl.mode === 'local' ? '🟡' : '⏳';
@@ -146,6 +168,9 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
 $('skip-btn').addEventListener('click', finishBunker);
 $('boss-btn').addEventListener('click', () => void act({ type: 'challengeBoss' }));
 $('net-btn').addEventListener('click', () => void showAccount(ctrl));
+$('daily-btn').addEventListener('click', () =>
+  showDaily({ state: () => ctrl.state, act, onChange: rerender }),
+);
 
 // ───────── Cena ─────────
 
@@ -164,7 +189,10 @@ function step(deltaMs: number): BattleEvent[] {
   }
   const collected: BattleEvent[] = [];
   ctrl.frame((ev) => collected.push(...ev));
-  if (collected.some((e) => e.type === 'kill')) checkNewBlueprints();
+  if (collected.some((e) => e.type === 'kill')) {
+    checkNewBlueprints();
+    checkNewChests();
+  }
   if (collected.length) {
     refreshHud();
     if (collected.some((e) => e.type === 'kill')) dirty = true;
@@ -192,6 +220,7 @@ ctrl.onModeChange = refreshHud;
 ctrl.onResync = () => {
   dirty = true;
   if (knownBlueprints < 0) knownBlueprints = ctrl.state.blueprints.length;
+  knownChests = totalChests(ctrl.state.chests);
 };
 ctrl.onOffline = (summary) => {
   openModal(offlineSummaryHtml(summary), (box) => {
