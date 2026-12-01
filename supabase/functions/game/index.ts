@@ -2,8 +2,7 @@
 // A lógica do jogo vem de src/ (mesmo código do navegador), empacotada em logic.js
 // com `npm run build:server`. Este ficheiro só trata de login, base de dados e HTTP.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-// Lógica do jogo publicada com o site (mesmo código do navegador). Fica fixa no momento do deploy.
-import { handleRequest } from 'https://bunker-idle.vercel.app/server/logic.js';
+import { handleRequest } from './logic.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

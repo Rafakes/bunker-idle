@@ -5,20 +5,19 @@ import { FAMILIES, MATERIALS, materialById } from '../data/materials';
 import type { ItemSlot, Rarity } from '../data/types';
 import { BUNKER_TYPES, BUNKER_ZONE_OFFSET, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
 import { heroStats } from '../core/combat';
-import { autoEquip, dismantle, equip, equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL, unequip } from '../core/items';
-import type { Rng } from '../core/rng';
-import { heroDef, todayKey, toggleTeamMember, trainCost, trainHero, TEAM_SIZE, type GameState } from '../core/state';
-import { MAX_OPTIONAL, rarityChances, refine, refineCost, REFINE_INPUT, previewStats, synthesize } from '../core/synthesis';
+import type { Action, ActionResult } from '../core/actions';
+import { equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
+import { heroDef, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
+import { MAX_OPTIONAL, rarityChances, refineCost, REFINE_INPUT, previewStats } from '../core/synthesis';
 import { CLASS_LABEL, closeModal, ELEMENT_ICON, FAMILY_LABEL, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
 
 export type Tab = 'team' | 'items' | 'materials' | 'synth' | 'bunker';
 
 export interface PanelCtx {
   state: GameState;
-  rng: Rng;
+  /** Envia uma ação (servidor ou local). Mostra o erro se falhar. */
+  act: (action: Action) => Promise<ActionResult | null>;
   rerender: () => void;
-  /** Recria o combate (mudou equipe, nível ou itens). */
-  rebuildBattle: () => void;
   /** Entra num Bunker (gasta entrada, mostra a luta e depois o baú). */
   startBunker: (id: BunkerTypeId) => void;
   bunkerRunning: () => boolean;
@@ -31,7 +30,7 @@ export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
 // ───────────────────────── Heróis ─────────────────────────
 
 function renderTeam(el: HTMLElement, ctx: PanelCtx) {
-  const { state, rerender, rebuildBattle } = ctx;
+  const { state, act } = ctx;
   const sorted = [...HEROES].sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)));
   el.innerHTML = `
     <div class="panel-head">
@@ -69,24 +68,16 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       .join('')}</div>`;
 
   el.querySelector('#auto-equip')?.addEventListener('click', () => {
-    autoEquip(state, state.teamIds);
-    rebuildBattle();
-    rerender();
+    void act({ type: 'autoEquip' });
   });
   el.querySelectorAll<HTMLButtonElement>('[data-train]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (trainHero(state, b.dataset.train!)) {
-        rebuildBattle();
-        rerender();
-      }
+      void act({ type: 'train', heroId: b.dataset.train! });
     }),
   );
   el.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (toggleTeamMember(state, b.dataset.toggle!)) {
-        rebuildBattle();
-        rerender();
-      }
+      void act({ type: 'toggleTeam', heroId: b.dataset.toggle! });
     }),
   );
   el.querySelectorAll<HTMLButtonElement>('.slot').forEach((b) =>
@@ -96,7 +87,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
 
 /** Modal para escolher o item de um slot de um herói. */
 function openSlotPicker(ctx: PanelCtx, heroId: string, slot: ItemSlot) {
-  const { state, rerender, rebuildBattle } = ctx;
+  const { state, act } = ctx;
   const current = state.equipment[heroId]?.[slot];
   const options = state.items.filter((i) => i.slot === slot).sort((a, b) => itemScore(b) - itemScore(a));
   const list = options
@@ -118,17 +109,13 @@ function openSlotPicker(ctx: PanelCtx, heroId: string, slot: ItemSlot) {
     (box) => {
       box.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach((b) =>
         b.addEventListener('click', () => {
-          equip(state, heroId, b.dataset.equip!);
-          rebuildBattle();
           closeModal();
-          rerender();
+          void act({ type: 'equip', heroId, uid: b.dataset.equip! });
         }),
       );
       box.querySelector('[data-unequip]')?.addEventListener('click', () => {
-        unequip(state, heroId, slot);
-        rebuildBattle();
         closeModal();
-        rerender();
+        void act({ type: 'unequip', heroId, slot });
       });
     },
   );
@@ -140,7 +127,7 @@ let itemFilter: ItemSlot | 'all' = 'all';
 let confirmDismantle: string | null = null;
 
 function renderItems(el: HTMLElement, ctx: PanelCtx) {
-  const { state, rng, rerender, rebuildBattle } = ctx;
+  const { state, act, rerender } = ctx;
   const items = state.items
     .filter((i) => itemFilter === 'all' || i.slot === itemFilter)
     .sort((a, b) => itemScore(b) - itemScore(a));
@@ -180,21 +167,16 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
   );
   el.querySelectorAll<HTMLButtonElement>('[data-dismantle]').forEach((b) =>
     b.addEventListener('click', () => {
-      const r = dismantle(state, b.dataset.dismantle!, rng);
       confirmDismantle = null;
-      if (r) {
-        state.gold += r.gold;
-        for (const [id, n] of Object.entries(r.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
-        rebuildBattle();
-      }
-      rerender();
+      b.disabled = true;
+      void act({ type: 'dismantle', uid: b.dataset.dismantle! });
     }),
   );
 }
 
 // ───────────────────────── Materiais ─────────────────────────
 
-function renderMaterials(el: HTMLElement, { state, rerender }: PanelCtx) {
+function renderMaterials(el: HTMLElement, { state, act }: PanelCtx) {
   const groups = FAMILIES.map((fam) => {
     const rows = MATERIALS.filter((m) => m.family === fam && (state.materials[m.id] ?? 0) > 0).map((m) => {
       const n = state.materials[m.id];
@@ -211,9 +193,7 @@ function renderMaterials(el: HTMLElement, { state, rerender }: PanelCtx) {
 
   el.querySelectorAll<HTMLButtonElement>('[data-refine]').forEach((b) =>
     b.addEventListener('click', () => {
-      const r = refine(state.materials, b.dataset.refine!, state.gold);
-      if (r) state.gold -= r.cost;
-      rerender();
+      void act({ type: 'refine', id: b.dataset.refine! });
     }),
   );
 }
@@ -235,7 +215,7 @@ function validateSelection(state: GameState) {
   }
 }
 
-function renderSynth(el: HTMLElement, { state, rng, rerender }: PanelCtx) {
+function renderSynth(el: HTMLElement, { state, act, rerender }: PanelCtx) {
   validateSelection(state);
   const need = BALANCE.synth.materialsRequired;
   const chances = rarityChances(synthSel.optional);
@@ -302,14 +282,16 @@ function renderSynth(el: HTMLElement, { state, rng, rerender }: PanelCtx) {
     }
     rerender();
   });
-  el.querySelector('#do-synth')?.addEventListener('click', () => {
-    const res = synthesize(synthSel.slot, synthSel.required, synthSel.optional, state.pity, rng);
-    [...synthSel.required, ...synthSel.optional].forEach((id) => (state.materials[id] -= 1));
-    state.items.push(res.item);
-    state.pity = res.pityCounter;
-    lastSynth = res.item.uid;
-    synthSel.required = [];
-    synthSel.optional = [];
+  el.querySelector('#do-synth')?.addEventListener('click', async (ev) => {
+    const btn = ev.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = '🧪 Sintetizando…';
+    const result = await act({ type: 'synth', slot: synthSel.slot, required: [...synthSel.required], optional: [...synthSel.optional] });
+    if (result?.type === 'synth') {
+      lastSynth = result.item.uid;
+      synthSel.required = [];
+      synthSel.optional = [];
+    }
     rerender();
   });
 }

@@ -8,9 +8,10 @@
     "build": "tsc --noEmit && npm run build:server && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "build:server": "esbuild src/server/handler.ts --bundle --format=esm --platform=neutral --target=es2022 --legal-comments=none --outfile=supabase/functions/game/logic.js && mkdir -p public/server && cp supabase/functions/game/logic.js public/server/logic.js"
+    "build:server": "esbuild src/server/handler.ts --bundle --format=esm --platform=neutral --target=es2022 --minify --charset=utf8 --legal-comments=none --outfile=supabase/functions/game/logic.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "phaser": "^4.2.1"
   },
   "devDependencies": {

@@ -15,9 +15,12 @@ const ELEMENTS: Element[] = ['fogo', 'gelo', 'toxico', 'eletrico', 'sombra'];
 const HERO_IDS = ['bruno', 'lia', 'tiago', 'ana', 'nina', 'rui'];
 
 export interface BattleHooks {
+  /** Avança o jogo `deltaMs` e devolve os eventos desse intervalo (quem manda é o controlador). */
+  step: (deltaMs: number) => BattleEvent[];
   getBattle: () => Battle;
+  /** Identidade da luta: se mudar, a cena recria os personagens. */
+  battleKey: () => string;
   isBunker: () => boolean;
-  onEvents: (events: BattleEvent[]) => void;
 }
 
 const SCALE = 2;
@@ -60,6 +63,7 @@ export class BattleScene extends Phaser.Scene {
   private over!: Phaser.GameObjects.Graphics;
   private banner!: Phaser.GameObjects.Text;
   private battleRef: Battle | null = null;
+  private boundKey = '';
   private heroViews: HeroView[] = [];
   private zombieViews = new Map<number, ZombieView>();
   private particles: Particle[] = [];
@@ -93,14 +97,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
+    const events = this.hooks.step(delta);
     const battle = this.hooks.getBattle();
-    if (battle !== this.battleRef) this.bindBattle(battle);
+    const key = this.hooks.battleKey();
+    if (key !== this.boundKey) this.bindBattle(battle, key);
+    else if (battle !== this.battleRef) this.adoptBattle(battle);
     this.updateBackground(battle);
-
-    battle.tick(delta / 1000);
-    const events = battle.drainEvents();
     for (const e of events) this.showEvent(e, battle, time);
-    this.hooks.onEvents(events);
 
     this.syncHeroes(battle, time);
     this.syncZombies(battle, time);
@@ -110,8 +113,15 @@ export class BattleScene extends Phaser.Scene {
 
   // ───────── Montagem ─────────
 
-  private bindBattle(battle: Battle) {
+  /** Mesma luta reconstruída (o servidor confirmou): troca a referência sem recriar nada. */
+  private adoptBattle(battle: Battle) {
     this.battleRef = battle;
+    if (this.heroViews.length !== battle.heroes.length) this.bindBattle(battle, this.boundKey);
+  }
+
+  private bindBattle(battle: Battle, key: string) {
+    this.battleRef = battle;
+    this.boundKey = key;
     this.heroViews.forEach((v) => v.sprite.destroy());
     this.zombieViews.forEach((v) => v.sprite.destroy());
     this.zombieViews.clear();

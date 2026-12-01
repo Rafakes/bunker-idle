@@ -98,3 +98,10 @@ h3 { font-size: 14px; margin: 14px 0 6px; display: flex; align-items: center; ga
 #install-btn { padding: 4px 8px; font-size: 12px; text-transform: none; background: var(--gold); color: #1c1a26; border-color: var(--gold); }
 #install-btn[hidden] { display: none; }
 body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+#net-btn { padding: 2px 6px; font-size: 14px; background: var(--panel); border: none; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000d; color: #fff; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--gold); z-index: 20; font-weight: 700; max-width: 90vw; text-align: center; }
+#toast[hidden] { display: none; }
+.field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.field input { font: inherit; padding: 10px; border-radius: 6px; border: 2px solid #3a3550; background: #0004; color: var(--text); user-select: text; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }

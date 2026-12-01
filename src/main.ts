@@ -1,68 +1,59 @@
 import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
-import { teamPower, type Battle } from './core/combat';
-import { bunkerType, createBunkerBattle, enterBunker, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
+import { GameController } from './game/controller';
+import { teamPower, type Battle, type BattleEvent } from './core/combat';
+import { bunkerType, createBunkerBattle, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
+import type { Action } from './core/actions';
+import { teamWithLevels } from './core/state';
+import { BALANCE } from './data/balance';
 import { showChest } from './ui/chest';
 import { setupPwa } from './ui/pwa';
-import { createRng } from './core/rng';
-import {
-  challengeBoss, createBattle, load, offlineProgress, onKill, onTeamWiped, onWaveCleared, save, teamWithLevels,
-} from './core/state';
-import { BALANCE } from './data/balance';
+import { showAccount, toast } from './ui/account';
+import { openModal, closeModal } from './ui/common';
 import { offlineSummaryHtml, renderPanel, type Tab } from './ui/panels';
+import { supabase } from './net/api';
 
-const state = load();
-const rng = createRng(state.seed ^ Date.now());
+const ctrl = new GameController();
 let tab: Tab = 'team';
-let battle: Battle = createBattle(state, rng);
 
-/** Bunker em curso: o resultado já foi calculado e entregue; a luta é só a reprodução visual. */
+/** Bunker em curso: o resultado já foi decidido (pelo servidor); a luta é só a reprodução visual. */
 let bunker: { result: BunkerResult; battle: Battle; done: boolean; ending: boolean } | null = null;
 
 const $ = (id: string) => document.getElementById(id)!;
 const panel = $('panel');
 
-function rebuildBattle() {
-  battle = createBattle(state, rng);
+// ───────── Ações ─────────
+
+async function act(action: Action) {
+  const out = await ctrl.act(action);
+  if (!out.ok) toast(out.error);
+  rerender();
+  return out.ok ? out.result : null;
 }
 
-/** Subiu de nível: atualiza os atributos sem interromper a luta. */
-function refreshHeroStats() {
-  const fresh = createBattle(state, rng);
-  battle.heroes.forEach((h, i) => {
-    const f = fresh.heroes[i];
-    if (!f) return;
-    const pct = h.hp / h.maxHp;
-    Object.assign(h, { level: f.level, maxHp: f.maxHp, atk: f.atk, hp: h.alive ? f.maxHp * pct : 0 });
-  });
-}
-
-function startBunker(id: BunkerTypeId) {
+async function startBunker(id: BunkerTypeId) {
   if (bunker) return;
-  let result: BunkerResult;
-  try {
-    result = enterBunker(state, id, rng);
-  } catch {
-    return;
-  }
-  save(state); // prêmios já são seus, mesmo que feche o jogo agora
-  bunker = { result, battle: createBunkerBattle(state, result.seed, result.zone), done: false, ending: false };
+  const result = await act({ type: 'bunker', typeId: id });
+  if (result?.type !== 'bunker') return;
+  const r = result.result;
+  bunker = { result: r, battle: createBunkerBattle(ctrl.state, r.seed, r.zone), done: false, ending: false };
   rerender();
 }
 
 function finishBunker() {
   if (!bunker || bunker.done) return;
   bunker.done = true;
-  const { result } = bunker;
-  showChest(result, () => {
+  showChest(bunker.result, () => {
     bunker = null;
-    rebuildBattle(); // a equipe pode ter itens novos
     rerender();
   });
 }
 
+// ───────── Interface ─────────
+
 function refreshHud() {
+  const state = ctrl.state;
   $('skip-btn').hidden = !bunker || bunker.done;
   if (bunker) {
     const t = bunkerType(bunker.result.typeId);
@@ -71,11 +62,14 @@ function refreshHud() {
     $('boss-btn').hidden = true;
   }
   // Durante o Bunker, o ouro do baú só aparece quando você o abre.
-  const pendingGold = bunker ? bunker.result.rewards.gold : 0;
+  const pendingGold = bunker && !bunker.done ? bunker.result.rewards.gold : 0;
   $('gold').textContent = `🪙 ${(state.gold - pendingGold).toLocaleString('pt-BR')}`;
   $('credits').textContent = `💠 ${state.credits}`;
   $('keys').textContent = `🗝️ ${state.bunkerKeys}`;
   $('power').textContent = `⚡ ${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}`;
+  const net = $('net-btn');
+  net.textContent = ctrl.mode === 'online' ? (ctrl.connectionLost ? '🟠' : '🟢') : ctrl.mode === 'local' ? '🟡' : '⏳';
+  net.title = ctrl.mode === 'online' ? 'Online' : ctrl.mode === 'local' ? 'Offline (só neste aparelho)' : 'A ligar…';
   if (bunker) return;
   const waveLabel = state.wave === BALANCE.wavesPerZone ? 'CHEFE' : `Onda ${state.wave}/${BALANCE.wavesPerZone - 1}`;
   $('zone-label').textContent = `Zona ${state.zone} · ${waveLabel}${state.farmMode ? ' · farmando' : ''}`;
@@ -84,7 +78,15 @@ function refreshHud() {
 
 function rerender() {
   refreshHud();
-  renderPanel(panel, tab, { state, rng, rerender, rebuildBattle, startBunker, bunkerRunning: () => !!bunker });
+  renderPanel(panel, tab, {
+    get state() {
+      return ctrl.state;
+    },
+    act,
+    rerender,
+    startBunker: (id) => void startBunker(id),
+    bunkerRunning: () => !!bunker,
+  });
 }
 
 // O painel atualiza no máximo 1x/segundo, para não "roubar" toques.
@@ -104,12 +106,32 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
 );
 
 $('skip-btn').addEventListener('click', finishBunker);
+$('boss-btn').addEventListener('click', () => void act({ type: 'challengeBoss' }));
+$('net-btn').addEventListener('click', () => void showAccount(ctrl));
 
-$('boss-btn').addEventListener('click', () => {
-  challengeBoss(state);
-  battle.setWave(state.zone, state.wave);
-  refreshHud();
-});
+// ───────── Cena ─────────
+
+function step(deltaMs: number): BattleEvent[] {
+  if (bunker) {
+    // Reprodução do Bunker: a luta normal continua (no servidor e aqui, em silêncio).
+    bunker.battle.tick(deltaMs / 1000);
+    const ev = bunker.battle.drainEvents();
+    if (bunker.battle.finished && !bunker.ending) {
+      bunker.ending = true;
+      setTimeout(finishBunker, 1200);
+    }
+    if (ev.length) refreshHud();
+    ctrl.frame(() => {});
+    return ev;
+  }
+  const collected: BattleEvent[] = [];
+  ctrl.frame((ev) => collected.push(...ev));
+  if (collected.length) {
+    refreshHud();
+    if (collected.some((e) => e.type === 'kill')) dirty = true;
+  }
+  return collected;
+}
 
 new Phaser.Game({
   type: Phaser.AUTO,
@@ -118,53 +140,33 @@ new Phaser.Game({
   pixelArt: true,
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 360, height: 180 },
   scene: new BattleScene({
-    getBattle: () => bunker?.battle ?? battle,
+    step,
+    getBattle: () => bunker?.battle ?? ctrl.session.battle,
+    battleKey: () => (bunker ? `bunker:${bunker.result.seed}` : ctrl.session.battleKey),
     isBunker: () => !!bunker,
-    onEvents: (events) => {
-      if (bunker) {
-        // Reprodução do Bunker: os prêmios já foram entregues, só acompanha a luta.
-        if (bunker.battle.finished && !bunker.ending) {
-          bunker.ending = true;
-          setTimeout(finishBunker, 1200);
-        }
-        if (events.length) refreshHud();
-        return;
-      }
-      for (const e of events) {
-        if (e.type === 'kill') {
-          const { leveled } = onKill(state, e.kind, rng);
-          if (leveled.length) refreshHeroStats();
-          dirty = true;
-        } else if (e.type === 'waveCleared') {
-          onWaveCleared(state, e.wasBoss);
-          battle.setWave(state.zone, state.wave);
-        } else if (e.type === 'teamWiped') {
-          onTeamWiped(state, e.wasBoss);
-          battle.zone = state.zone;
-          battle.wave = state.wave; // a nova onda nasce quando a equipe reviver
-        }
-      }
-      if (events.length) refreshHud();
-    },
   }),
 });
 
-// Ganhos offline
-const offline = offlineProgress(state);
-if (offline && offline.kills > 0) {
-  const modal = $('modal');
-  modal.querySelector('.modal-box')!.innerHTML = offlineSummaryHtml(offline);
-  modal.hidden = false;
-  modal.querySelector('#close-offline')!.addEventListener('click', () => {
-    modal.hidden = true;
-    rebuildBattle();
-    rerender();
-  });
-}
+// ───────── Arranque ─────────
 
-setInterval(() => save(state), 5000);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) save(state);
+ctrl.onModeChange = refreshHud;
+ctrl.onResync = () => {
+  dirty = true;
+};
+ctrl.onOffline = (summary) => {
+  openModal(offlineSummaryHtml(summary), (box) => {
+    box.querySelector('#close-offline')?.addEventListener('click', () => {
+      closeModal();
+      rerender();
+    });
+  });
+};
+
+// Voltou de um link de email (confirmou a conta / entrou noutro aparelho)
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'USER_UPDATED') toast('✅ Conta guardada com email!');
 });
+
 rerender();
+void ctrl.start().then(rerender);
 setupPwa();
