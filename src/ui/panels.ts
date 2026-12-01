@@ -66,7 +66,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
             <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
             <div><b>${h.name} <small>Nv. ${p.level}/${cap}</small></b>
             <small class="stars">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span>${state.fragments[h.id] ? ` <i class="frags">🧩${state.fragments[h.id]}</i>` : ''}</small>
-            <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small></div>
+            <small><span class="t-${h.rarity}">${RARITY_LABEL[h.rarity]}</span> · ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]}</small></div>
           </div>
           <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
           <span>⚔️ ${st.atk} · ❤️ ${fmt(st.maxHp)}${st.armor ? ` · 🛡️ ${Math.round(st.armor * 100)}%` : ''}</span>

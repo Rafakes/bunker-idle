@@ -37,7 +37,9 @@ export const BALANCE = {
   heroChest: {
     boss: 0.02,
     anomalous: 0.01,
-    rarityWeights: (maxZone: number) => ({ comum: 60, raro: 30, epico: maxZone >= 8 ? 10 : 0 }),
+    rarityWeights: (maxZone: number) => ({ comum: 50, incomum: 30, raro: 15, epico: maxZone >= 8 ? 5 : 0, lendario: maxZone >= 15 ? 1 : 0 }),
+    /** Baú inicial (conta nova). */
+    starterWeights: { comum: 75, incomum: 25 },
     dupeFragments: { comum: 5, incomum: 4, raro: 3, epico: 2, lendario: 1 } as Record<Rarity, number>,
   },
 

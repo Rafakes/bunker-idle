@@ -72,24 +72,20 @@ function checkNewChests() {
   knownRecipe = st.recipeChests;
 }
 
-/** Conta nova: escolher o primeiro herói. */
+/** Conta nova: abrir o baú inicial. */
 let starterOpen = false;
 function checkStarter() {
   if (ctrl.state.recruited.length) return;
-  // se outro modal tapou a escolha, reabre
-  const row = document.querySelector('.starter-row');
-  if (starterOpen && (!row || (row.closest('.modal') as HTMLElement | null)?.hidden)) starterOpen = false;
+  // se outro modal tapou o baú, reabre
+  const btn = document.querySelector('#starter-btn');
+  if (starterOpen && (!btn || (btn.closest('.modal') as HTMLElement | null)?.hidden)) starterOpen = false;
   if (starterOpen) return;
   if (ctrl.mode !== 'online' && ctrl.mode !== 'local') return;
   starterOpen = true;
-  showStarter(async (heroId) => {
-    const r = await act({ type: 'chooseStarter', heroId });
-    starterOpen = false;
-    if (r) {
-      sfx.level();
-      rerender();
-    }
-    return !!r;
+  showStarter(async () => {
+    const r = await act({ type: 'openStarterChest' });
+    if (!r) starterOpen = false;
+    return r?.type === 'heroChest' ? r.result : null;
   });
 }
 

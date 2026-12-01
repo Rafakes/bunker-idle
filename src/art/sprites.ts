@@ -168,6 +168,53 @@ export const HERO_ART: Record<string, HeroArt> = {
       9: '..kcaCccaCckw',
     }),
   },
+  // Zé — chapéu de palha e pá
+  ze: {
+    colors: { h: '#d8b25a', c: '#7a5a3a', C: '#5a4028', a: '#4a7a3a' },
+    overlay: overlay({
+      1: '..kkhhhhhkk',
+      2: '.khhhhhhhhhk',
+      6: '...........kWk',
+      7: '...........kWk',
+      8: '..........kwwwk',
+      9: '..........kwwwk',
+      10: '...........kwk',
+    }),
+  },
+  // Duda — bandana vermelha e pistola
+  duda: {
+    colors: { h: '#2a1a14', c: '#c0392b', C: '#8e2a20', a: '#e5484d', W: '#3a3a44' },
+    overlay: overlay({
+      2: '..kaaaaaaak',
+      9: '........kwwwwk',
+      10: '.......kWWk',
+    }),
+  },
+  // Fênix — cabelo em chamas e fogo na mão
+  fenix: {
+    colors: { h: '#ff7a2f', c: '#3a1420', C: '#26101a', a: '#ffe14d' },
+    overlay: overlay({
+      0: '...F.f.F',
+      1: '..fFfFfFf',
+      2: '..khhhhhhk',
+      6: '............F',
+      7: '...........fFf',
+      8: '............f',
+    }),
+  },
+  // Coronel Vaz — boina, medalhas e bastão elétrico
+  vaz: {
+    colors: { h: '#2f4a2a', c: '#4a5a3a', C: '#334028', a: '#ffe14d', W: '#2a2a34' },
+    overlay: overlay({
+      1: '..kkhhhhhk',
+      2: '.khhhhhhhhk',
+      8: '....a.a....kWk',
+      6: '...........kgk',
+      7: '...........kgk',
+      9: '...........kWk',
+      10: '...........kWk',
+    }),
+  },
   // Batedor — capuz e lenço, faca
   rui: {
     colors: { h: '#2f4a2a', c: '#3e5a34', C: '#2b4024', a: '#9ab83a' },

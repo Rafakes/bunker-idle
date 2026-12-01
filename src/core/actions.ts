@@ -12,7 +12,7 @@ import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
 import { enhance, EnhanceError } from './enhance';
 import { ChestError, openChest, openRecipeChest, type ChestRewards, type RecipeChestResult } from './chests';
 import { claimMission, MissionError, track } from './progress';
-import { chooseStarter, isRecruited, openHeroChest, promote, RosterError, type HeroChestResult } from './roster';
+import { openStarterChest, isRecruited, openHeroChest, promote, RosterError, type HeroChestResult } from './roster';
 import { build, CampError } from './camp';
 import { evacuate, PrestigeError } from './prestige';
 import type { ChestTier } from '../data/types';
@@ -24,7 +24,7 @@ export type Action =
   | { type: 'openChest'; tier: ChestTier }
   | { type: 'claimMission'; id: string }
   | { type: 'promote'; heroId: string }
-  | { type: 'chooseStarter'; heroId: string }
+  | { type: 'openStarterChest' }
   | { type: 'openHeroChest' }
   | { type: 'openRecipeChest' }
   | { type: 'build'; id: string }
@@ -52,10 +52,10 @@ export type ActionResult =
   | { type: 'ok' };
 
 /** Ações que usam sorte: o navegador espera pelo servidor para saber o resultado. */
-export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest']);
+export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
-export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build', 'evacuate', 'chooseStarter', 'openHeroChest']);
+export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build', 'evacuate', 'openStarterChest', 'openHeroChest']);
 
 export class ActionError extends Error {}
 
@@ -93,8 +93,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'train', heroId: str('heroId') };
     case 'promote':
       return { type: 'promote', heroId: str('heroId') };
-    case 'chooseStarter':
-      return { type: 'chooseStarter', heroId: str('heroId') };
+    case 'openStarterChest':
+      return { type: 'openStarterChest' };
     case 'openHeroChest':
       return { type: 'openHeroChest' };
     case 'openRecipeChest':
@@ -191,6 +191,13 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
         if (e instanceof RosterError) fail(e.message);
         throw e;
       }
+    case 'openStarterChest':
+      try {
+        return { type: 'heroChest', result: openStarterChest(state, rng) };
+      } catch (e) {
+        if (e instanceof RosterError) fail(e.message);
+        throw e;
+      }
     case 'openRecipeChest':
       try {
         return { type: 'recipeChest', result: openRecipeChest(state, rng) };
@@ -198,12 +205,10 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
         if (e instanceof ChestError) fail(e.message);
         throw e;
       }
-    case 'chooseStarter':
     case 'promote':
     case 'build':
       try {
         if (action.type === 'promote') promote(state, action.heroId);
-        else if (action.type === 'chooseStarter') chooseStarter(state, action.heroId);
         else build(state, action.id);
         return { type: 'ok' };
       } catch (e) {

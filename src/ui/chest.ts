@@ -82,7 +82,7 @@ export function showChest(result: BunkerResult, onClose: () => void) {
 }
 
 /** Baú especial (herói/receitas): toque para abrir → revela um único prêmio grande. */
-function revealSpecial(cls: string, label: string, title: string, prize: string, onClose: () => void) {
+function revealSpecial(cls: string, label: string, title: string, prize: string, onClose: () => void, rarity?: string) {
   openModal(
     `<h2>${title}</h2>
      <button class="chest ${cls}" id="chest-btn" aria-label="Abrir baú">
@@ -104,6 +104,10 @@ function revealSpecial(cls: string, label: string, title: string, prize: string,
           setTimeout(() => {
             btn.classList.add('opened');
             box.querySelector<HTMLElement>('#chest-rewards')!.hidden = false;
+            if (rarity === 'epico' || rarity === 'lendario') {
+              sfx.level();
+              navigator.vibrate?.(rarity === 'lendario' ? [80, 60, 160] : 60);
+            }
           }, 700);
         },
         { once: true },
@@ -116,16 +120,22 @@ function revealSpecial(cls: string, label: string, title: string, prize: string,
   );
 }
 
-export function revealHero(r: HeroChestResult, onClose: () => void) {
+/** Prêmio de herói com a cor e o brilho da raridade. */
+export function heroPrize(r: HeroChestResult) {
   const h = HEROES.find((x) => x.id === r.heroId)!;
-  const prize = r.isNew
-    ? `<b class="new-tag">NOVO HERÓI!</b>
-       <img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84">
-       <b>${h.name}</b><small>${RARITY_LABEL[h.rarity]} · ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} · 🔧 ${PROF_LABEL[h.profession]}</small>`
-    : `<img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84">
-       <b>${h.name} repetido</b><b class="frag-tag">🧩 +${r.fragments} fragmentos</b>
+  const head = `<span class="rarity-badge t-${h.rarity}">${RARITY_LABEL[h.rarity]}</span>
+    <div class="hero-glow g-${h.rarity}"><img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84"></div>`;
+  return r.isNew
+    ? `<b class="new-tag">NOVO HERÓI!</b>${head}
+       <b>${h.name}</b><small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} · 🔧 ${PROF_LABEL[h.profession]}</small>
+       <small>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp} · ✨ ${h.skill}</small>`
+    : `${head}<b>${h.name} repetido</b><b class="frag-tag">🧩 +${r.fragments} fragmentos</b>
        <small class="muted">Fragmentos são usados para promover ★ este herói.</small>`;
-  revealSpecial('chest-heroi', 'Baú de Herói', '🧑‍🚀 Baú de Herói', prize, onClose);
+}
+
+export function revealHero(r: HeroChestResult, onClose: () => void) {
+  const rare = HEROES.find((x) => x.id === r.heroId)!.rarity;
+  revealSpecial('chest-heroi', 'Baú de Herói', '🧑‍🚀 Baú de Herói', heroPrize(r), () => onClose(), rare);
 }
 
 export function revealRecipe(r: RecipeChestResult, onClose: () => void) {

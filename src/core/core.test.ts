@@ -339,7 +339,7 @@ describe('baús e missões (etapa 2)', () => {
   });
 });
 
-import { chooseStarter, levelCap, openHeroChest, promote, promoteInfo, teamSize } from './roster';
+import { openStarterChest, levelCap, openHeroChest, promote, promoteInfo, teamSize } from './roster';
 import { build, buildCost, BUILDINGS, campAtk } from './camp';
 import { atLevelCap, trainHero } from './state';
 import { teamPower } from './combat';
@@ -361,12 +361,21 @@ describe('heróis e Base (etapa 3)', () => {
     expect(s.heroes.bruno.level).toBe(40);
   });
 
-  it('escolha inicial: 1 herói de 3; 3 vagas até a zona 10, depois 5', () => {
+  it('baú inicial: 1 herói aleatório comum/incomum (sem médico); 3 vagas até a zona 10, depois 5', () => {
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      const g = freshGame();
+      const r = openStarterChest(g, createRng(seed));
+      const def = HEROES.find((h) => h.id === r.heroId)!;
+      expect(['comum', 'incomum']).toContain(def.rarity);
+      expect(def.heroClass).not.toBe('medico');
+      expect(g.teamIds).toEqual([r.heroId]);
+      seen.add(r.heroId);
+    }
+    expect(seen.size).toBeGreaterThan(4); // varia
     const s = freshGame();
-    expect(() => chooseStarter(s, 'mel')).toThrow();
-    chooseStarter(s, 'lia');
-    expect(s.teamIds).toEqual(['lia']);
-    expect(() => chooseStarter(s, 'bruno')).toThrow('Já escolheu');
+    openStarterChest(s, createRng(3));
+    expect(() => openStarterChest(s, createRng(4))).toThrow('Já abriu');
     expect(teamSize(s)).toBe(3);
     s.maxZone = 10;
     expect(teamSize(s)).toBe(5);
@@ -374,7 +383,7 @@ describe('heróis e Base (etapa 3)', () => {
 
   it('baú de herói: com vaga dá herói novo; repetido vira fragmentos para ★', () => {
     const s = freshGame();
-    chooseStarter(s, 'bruno');
+    openStarterChest(s, createRng(1));
     s.heroChests = 2;
     const a = openHeroChest(s, createRng(1));
     expect(a.isNew).toBe(true);

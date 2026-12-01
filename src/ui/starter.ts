@@ -1,39 +1,41 @@
-/** Conta nova: o jogador escolhe 1 de 3 heróis para começar. */
-import { heroPortrait } from '../art/sprites';
-import { HEROES, STARTER_CHOICES } from '../data/heroes';
-import { CLASS_LABEL, closeModal, ELEMENT_ICON, openModal, PROF_LABEL } from './common';
+/** Conta nova: baú inicial grátis com 1 herói aleatório. */
+import type { HeroChestResult } from '../core/roster';
+import { sfx } from '../game/sfx';
+import { heroPrize } from './chest';
+import { closeModal, openModal } from './common';
 
-const PITCH: Record<string, string> = {
-  bruno: 'Aguenta muito, bate devagar. Começo seguro e mais lento.',
-  lia: 'Muito dano num alvo, mas frágil. Tiro na cabeça a cada 5 ataques.',
-  tiago: 'Dano em área com coquetéis. Bom contra grupos.',
-};
-
-export function showStarter(choose: (heroId: string) => Promise<boolean>) {
-  const cards = STARTER_CHOICES.map((id) => {
-    const h = HEROES.find((x) => x.id === id)!;
-    return `<button class="starter-card" data-hero="${id}">
-      <img class="portrait big" src="${heroPortrait(id)}" alt="" width="80" height="84">
-      <b>${h.name}</b>
-      <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} · 🔧 ${PROF_LABEL[h.profession]}</small>
-      <span>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp}</span>
-      <small class="muted">${PITCH[id]}</small>
-    </button>`;
-  }).join('');
+export function showStarter(open: () => Promise<HeroChestResult | null>) {
   openModal(
     `<h2>🧟 O bunker precisa de você</h2>
-     <p>Escolha o primeiro sobrevivente. Os outros você encontra em <b>baús de herói</b> pelo caminho.</p>
-     <div class="starter-row">${cards}</div>`,
+     <p>Um sobrevivente deixou este baú na porta. Abra para conhecer o seu primeiro herói — os outros vêm de <b>baús de herói</b> pelo caminho.</p>
+     <button class="chest chest-heroi chest-starter" id="starter-btn" aria-label="Abrir baú inicial">
+       <span class="chest-icon">🧑‍🚀</span>
+       <span class="chest-label">Baú do Sobrevivente</span>
+       <small>Toque para abrir</small>
+     </button>
+     <p class="muted small odds">Comum 75% · <span class="t-incomum">Incomum 25%</span></p>
+     <div id="starter-prize" hidden></div>`,
     (box) => {
       if (box.parentElement) box.parentElement.onclick = null; // não fecha tocando fora
-      box.querySelectorAll<HTMLButtonElement>('.starter-card').forEach((b) =>
-        b.addEventListener('click', async () => {
-          box.querySelectorAll<HTMLButtonElement>('.starter-card').forEach((x) => (x.disabled = true));
-          b.classList.add('picked');
-          if (await choose(b.dataset.hero!)) closeModal();
-          else box.querySelectorAll<HTMLButtonElement>('.starter-card').forEach((x) => (x.disabled = false));
-        }),
-      );
+      const btn = box.querySelector<HTMLButtonElement>('#starter-btn')!;
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.classList.add('opening');
+        sfx.chest();
+        const [r] = await Promise.all([open(), new Promise((ok) => setTimeout(ok, 800))]);
+        if (!r) {
+          btn.disabled = false;
+          btn.classList.remove('opening');
+          return;
+        }
+        btn.classList.add('opened');
+        box.querySelector('.odds')?.remove();
+        const prize = box.querySelector<HTMLElement>('#starter-prize')!;
+        prize.innerHTML = `<div class="special-prize reveal">${heroPrize(r)}</div><button class="gold wide" id="starter-go">Começar</button>`;
+        prize.hidden = false;
+        sfx.level();
+        prize.querySelector('#starter-go')!.addEventListener('click', () => closeModal());
+      });
     },
   );
 }

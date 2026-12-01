@@ -1,11 +1,11 @@
 /**
  * Heróis: escolha inicial, baús de herói, fragmentos, promoção (★) e vagas na equipe.
- * - Começa com 1 herói (escolhido entre 3). Os outros vêm de baús de herói.
+ * - Começa com 1 herói aleatório (baú inicial). Os outros vêm de baús de herói.
  * - Herói repetido no baú vira fragmentos desse herói, pedidos na promoção ★.
  * - Cada ★ aumenta o nível máximo em 20 e dá +10% de ataque e vida.
  */
 import { BALANCE } from '../data/balance';
-import { HEROES, STARTER_CHOICES } from '../data/heroes';
+import { HEROES, STARTER_POOL } from '../data/heroes';
 import { materialId } from '../data/materials';
 import type { HeroDef, MaterialFamily, Rarity, Tier } from '../data/types';
 import type { GameState } from './state';
@@ -42,11 +42,14 @@ function addHero(state: GameState, id: string) {
   if (state.teamIds.length < teamSize(state)) state.teamIds.push(id);
 }
 
-export function chooseStarter(state: GameState, id: string) {
-  if (state.recruited.length) throw new RosterError('Já escolheu o primeiro herói');
-  if (!STARTER_CHOICES.includes(id)) throw new RosterError('Herói inválido');
-  addHero(state, id);
-  return id;
+/** Baú inicial grátis da conta nova: 1 herói aleatório (Comum ou Incomum). */
+export function openStarterChest(state: GameState, rng: Rng): HeroChestResult {
+  if (state.recruited.length) throw new RosterError('Já abriu o baú inicial');
+  const rarity = weightedPick(BALANCE.heroChest.starterWeights, rng) as Rarity;
+  const pool = HEROES.filter((h) => h.rarity === rarity && STARTER_POOL.includes(h.id));
+  const def = pool[Math.floor(rng() * pool.length)];
+  addHero(state, def.id);
+  return { heroId: def.id, isNew: true, fragments: 0 };
 }
 
 export interface HeroChestResult {
@@ -58,7 +61,7 @@ export interface HeroChestResult {
 /** Abre um baú de herói: herói novo, ou fragmentos se já o tiver. */
 export function openHeroChest(state: GameState, rng: Rng): HeroChestResult {
   if (state.heroChests <= 0) throw new RosterError('Não tem baú de herói');
-  if (!state.recruited.length) throw new RosterError('Escolha o primeiro herói antes');
+  if (!state.recruited.length) throw new RosterError('Abra o baú inicial antes');
   state.heroChests -= 1;
   const w = BALANCE.heroChest.rarityWeights(state.maxZone);
   const rarity = weightedPick(w as Record<string, number>, rng) as Rarity;

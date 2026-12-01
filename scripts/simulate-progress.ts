@@ -28,7 +28,7 @@ const s = () => session.state;
 function act(a: Action) {
   try {
     applyAction(s(), a, rng, Date.now());
-    if (['toggleTeam', 'chooseStarter', 'openHeroChest', 'evacuate'].includes(a.type)) {
+    if (['toggleTeam', 'openStarterChest', 'openHeroChest', 'evacuate'].includes(a.type)) {
       // mesma reconstrução que a sessão faz
       (session as unknown as { onBattleAction(a: Action): void }).onBattleAction(a);
     } else if (['train', 'equip', 'autoEquip', 'promote', 'build'].includes(a.type)) session.refreshStats();
@@ -40,7 +40,10 @@ function act(a: Action) {
   }
 }
 
-act({ type: 'chooseStarter', heroId: STARTER });
+// herói inicial fixo (no jogo real sai aleatório do baú inicial)
+s().recruited.push(STARTER);
+s().teamIds.push(STARTER);
+(session as unknown as { onBattleAction(a: Action): void }).onBattleAction({ type: 'openStarterChest' });
 
 const reached: Record<number, { min: number; lv: string; gold: number; heroes: number; items: string; bp: number }> = {};
 let farmSince = -1;

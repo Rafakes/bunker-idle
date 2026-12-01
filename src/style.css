@@ -257,3 +257,21 @@ button.chest.chest-receitas { background: linear-gradient(135deg, #1f4030, #1b25
 .new-tag { color: var(--gold); font-size: 18px; letter-spacing: 1px; animation: jolt 0.6s 2; }
 .frag-tag { color: #9be7ff; font-size: 16px; }
 .bp-icon { font-size: 48px; }
+
+/* Raridade dos heróis */
+.locked-hero:not(.r-comum) { border-style: solid; }
+.locked-hero.r-incomum { border-color: #4ec46e66; } .locked-hero.r-raro { border-color: #4a8dff66; }
+.locked-hero.r-epico { border-color: #b05cff88; } .locked-hero.r-lendario { border-color: #f5b82eaa; box-shadow: 0 0 10px #f5b82e44; }
+.locked-hero small { font-weight: 700; }
+.locked-hero.r-incomum small { color: #4ec46e; } .locked-hero.r-raro small { color: #4a8dff; }
+.locked-hero.r-epico small { color: #c27dff; } .locked-hero.r-lendario small { color: var(--gold); }
+.card.r-epico { box-shadow: 0 0 10px #b05cff44; } .card.r-lendario { box-shadow: 0 0 14px #f5b82e66; }
+.rarity-badge { font-weight: 900; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; padding: 2px 10px; border-radius: 99px; border: 1px solid currentColor; }
+.hero-glow { border-radius: 50%; padding: 10px; }
+.g-comum { background: radial-gradient(#a9a9b833, transparent 70%); }
+.g-incomum { background: radial-gradient(#4ec46e55, transparent 70%); }
+.g-raro { background: radial-gradient(#4a8dff66, transparent 70%); animation: pulse 1.6s infinite; }
+.g-epico { background: radial-gradient(#b05cff88, transparent 70%); animation: pulse 1.2s infinite; }
+.g-lendario { background: radial-gradient(#f5b82eaa, transparent 70%); animation: pulse 0.9s infinite; }
+.chest-starter { margin: 8px auto; }
+.odds { text-align: center; }

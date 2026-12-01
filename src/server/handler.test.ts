@@ -25,9 +25,10 @@ describe('servidor', () => {
   it('conta nova e sincronização: navegador e servidor veem o mesmo', () => {
     const a0 = handleRequest(null, { op: 'sync' }, T0, rand);
     expect(a0.logs[0].kind).toBe('create');
-    expect(a0.row.state.recruited).toEqual([]); // conta nova: escolhe o 1º herói
-    const a = handleRequest(a0.row, { op: 'action', seed: a0.response.seed, t: 0, action: { type: 'chooseStarter', heroId: 'tiago' } }, T0, rand);
-    expect(a.row.state.teamIds).toEqual(['tiago']);
+    expect(a0.row.state.recruited).toEqual([]); // conta nova: abre o baú inicial
+    const a = handleRequest(a0.row, { op: 'action', seed: a0.response.seed, t: 0, action: { type: 'openStarterChest' } }, T0, rand);
+    expect(a.response.result?.type).toBe('heroChest');
+    expect(a.row.state.teamIds).toHaveLength(1);
     const b = handleRequest(a.row, { op: 'sync' }, T0 + 45_000, rand);
     const client = clientView(b.response, T0 + 45_000);
     expect(b.row.state.gold).toBeGreaterThan(0);
