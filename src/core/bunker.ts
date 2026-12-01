@@ -108,13 +108,14 @@ export function simulateBunker(state: GameState, typeId: BunkerTypeId, seed: num
 }
 
 /** Gasta a entrada (grátis do dia primeiro, senão uma Chave), calcula e entrega os prêmios. */
-export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng): BunkerResult {
+export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, now = Date.now()): BunkerResult {
   const type = bunkerType(typeId);
   if (!isUnlocked(state, type)) throw new Error(`Desbloqueia na zona ${type.unlockZone}`);
-  if (!canEnterBunker(state)) throw new Error('Sem entradas no Bunker hoje');
+  if (!canEnterBunker(state, now)) throw new Error('Sem entradas no Bunker hoje');
 
-  if (state.lastBunkerDay === todayKey()) state.bunkerKeys -= 1;
-  else state.lastBunkerDay = todayKey();
+  const today = todayKey(new Date(now));
+  if (state.lastBunkerDay === today) state.bunkerKeys -= 1;
+  else state.lastBunkerDay = today;
 
   const result = simulateBunker(state, typeId, Math.floor(rng() * 2 ** 31));
   const r = result.rewards;

@@ -165,12 +165,12 @@ export function toggleTeamMember(state: GameState, id: string): boolean {
  * Progresso offline: simula 2 min de combate na onda atual (sem passar chefes),
  * mede abates/segundo e aplica ao tempo fora. No servidor será igual.
  */
-export function offlineProgress(state: GameState, now = Date.now()) {
+export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng) {
   const seconds = Math.min(Math.max(0, (now - state.lastSeen) / 1000), BALANCE.offlineMaxHours * 3600);
   state.lastSeen = now;
   if (seconds < 60) return null;
 
-  const rng = createRng(state.seed ^ Math.floor(now / 1000));
+  const rng = rngIn ?? createRng(state.seed ^ Math.floor(now / 1000));
   const farmWave = state.wave === BALANCE.wavesPerZone ? BALANCE.wavesPerZone - 1 : state.wave;
   const battle = new Battle({ team: teamWithLevels(state), zone: state.zone, wave: farmWave, rng });
   const SAMPLE = 120;
@@ -228,8 +228,8 @@ export function offlineProgress(state: GameState, now = Date.now()) {
 export const todayKey = (d = new Date()) =>
   d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }); // reset 00:00 de Brasília
 
-export function canEnterBunker(state: GameState) {
-  return state.lastBunkerDay !== todayKey() || state.bunkerKeys > 0;
+export function canEnterBunker(state: GameState, now = Date.now()) {
+  return state.lastBunkerDay !== todayKey(new Date(now)) || state.bunkerKeys > 0;
 }
 
 // ───────── Save ─────────

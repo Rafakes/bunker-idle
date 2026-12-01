@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { createRng } from '../core/rng';
+import { GameSession } from '../core/session';
+import { newGame } from '../core/state';
+import { handleRequest, ONLINE_GRACE_MS, type GameResponse, type SaveRow } from './handler';
+
+const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
+const rand = createRng(99);
+
+/** O que o navegador faz com a resposta: reconstrói a janela e avança até agora. */
+function clientView(res: GameResponse, now: number) {
+  return GameSession.replay(res.windowState, res.seed, res.actions, Math.floor((now - res.windowStart) / 100) * 100);
+}
+
+function strongState() {
+  const s = newGame();
+  s.zone = 3;
+  for (const id in s.heroes) s.heroes[id].level = 10;
+  s.materials = { metal_t1: 20, essencia_t1: 10 };
+  s.gold = 5000;
+  return s;
+}
+
+describe('servidor', () => {
+  it('conta nova e sincronização: navegador e servidor veem o mesmo', () => {
+    const a = handleRequest(null, { op: 'sync' }, T0, rand);
+    expect(a.logs[0].kind).toBe('create');
+    const b = handleRequest(a.row, { op: 'sync' }, T0 + 45_000, rand);
+    const client = clientView(b.response, T0 + 45_000);
+    expect(b.row.state.gold).toBeGreaterThan(0);
+    expect(client.state).toEqual({ ...b.row.state, lastSeen: client.state.lastSeen });
+  });
+
+  it('o navegador em quadros irregulares chega ao mesmo estado que o servidor', () => {
+    const start = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const res = start.response;
+    const live = new GameSession(res.windowState, res.seed);
+    const frames = [16, 33, 7, 50, 120, 16, 16];
+    let t = 0;
+    for (let i = 0; t < 60_000; i++) {
+      t += frames[i % frames.length];
+      live.advanceTo(Math.floor(t / 100) * 100);
+    }
+    const server = handleRequest(start.row, { op: 'sync' }, T0 + live.elapsedMs, rand);
+    expect(live.state.gold).toBe(server.row.state.gold);
+    expect(live.state.materials).toEqual(server.row.state.materials);
+    expect([live.state.zone, live.state.wave]).toEqual([server.row.state.zone, server.row.state.wave]);
+  });
+
+  it('síntese: servidor sorteia, navegador reproduz o mesmo item', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const now = T0 + 20_000;
+    const b = handleRequest(
+      a.row,
+      { op: 'action', seed: a.response.seed, t: 20_000, action: { type: 'synth', slot: 'arma', required: Array(5).fill('metal_t1'), optional: ['essencia_t1'] } },
+      now,
+      rand,
+    );
+    expect(b.response.error).toBeUndefined();
+    expect(b.response.result?.type).toBe('synth');
+    const client = clientView(b.response, now);
+    expect(client.state.items).toEqual(b.row.state.items);
+    expect(client.state.materials.metal_t1).toBe(b.row.state.materials.metal_t1);
+  });
+
+  it('ação inválida não muda nada e devolve erro', () => {
+    const a = handleRequest(null, { op: 'sync' }, T0, rand);
+    const b = handleRequest(a.row, { op: 'action', action: { type: 'synth', slot: 'arma', required: Array(5).fill('metal_t4'), optional: [] } }, T0 + 1000, rand);
+    expect(b.response.error).toBe('Materiais insuficientes');
+    expect(b.row.state.items).toHaveLength(0);
+    const c = handleRequest(a.row, { op: 'action', action: { type: 'hack', gold: 1e9 } }, T0 + 1000, rand);
+    expect(c.response.error).toBeTruthy();
+  });
+
+  it('tempo fora conta como offline e recomeça a janela', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const later = T0 + 3 * 3600 * 1000;
+    const b = handleRequest(a.row, { op: 'sync' }, later, rand);
+    expect(b.response.offline?.kills).toBeGreaterThan(0);
+    expect(b.response.windowStart).toBe(later);
+    expect(b.response.actions).toHaveLength(0);
+    // o tempo "online" depois do último sinal é só o período de tolerância
+    expect(b.response.offline!.seconds).toBeGreaterThan(3 * 3600 - ONLINE_GRACE_MS / 1000 - 5);
+  });
+
+  it('importação limpa valores absurdos e nunca importa Créditos', () => {
+    const hacked = { ...newGame(), gold: 1e12, credits: 99999, zone: 999, bunkerKeys: 50 };
+    const a = handleRequest(null, { op: 'sync', localState: hacked }, T0, rand);
+    expect(a.row.state.credits).toBe(0);
+    expect(a.row.state.zone).toBe(30);
+    expect(a.row.state.gold).toBe(1_000_000);
+    expect(a.row.state.bunkerKeys).toBe(3);
+    expect(a.row.imported).toBe(true);
+  });
+
+  it('bunker pelo servidor: resultado igual no navegador e entrada gasta', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const b = handleRequest(a.row, { op: 'action', seed: a.response.seed, t: 5000, action: { type: 'bunker', typeId: 'militar' } }, T0 + 5000, rand);
+    expect(b.response.result?.type).toBe('bunker');
+    const client = clientView(b.response, T0 + 5000);
+    expect(client.state.items).toEqual(b.row.state.items);
+    const c = handleRequest(b.row, { op: 'action', action: { type: 'bunker', typeId: 'militar' } }, T0 + 6000, rand);
+    expect(c.response.error).toBeTruthy(); // sem chave, entrada do dia já usada
+  });
+
+  it('trocar equipe recria a luta igual nos dois lados', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    let row: SaveRow = a.row;
+    row = handleRequest(row, { op: 'action', seed: a.response.seed, t: 3000, action: { type: 'toggleTeam', heroId: 'rui' } }, T0 + 3000, rand).row;
+    const r = handleRequest(row, { op: 'action', seed: a.response.seed, t: 6000, action: { type: 'toggleTeam', heroId: 'nina' } }, T0 + 6000, rand);
+    const end = handleRequest(r.row, { op: 'sync' }, T0 + 40_000, rand);
+    const client = clientView(end.response, T0 + 40_000);
+    expect(client.state.teamIds).toContain('nina');
+    expect(client.state.gold).toBe(end.row.state.gold);
+  });
+});

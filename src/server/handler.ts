@@ -1,0 +1,206 @@
+/**
+ * Lógica do servidor (pura, sem base de dados): recebe o save e o pedido, devolve o novo save
+ * e a resposta. Corre dentro da Edge Function do Supabase e também nos testes.
+ *
+ * Modelo "janela":
+ *   - O save guarda o estado no INÍCIO da janela, o seed do combate e as ações da janela.
+ *   - O estado atual = simular a janela até agora (o navegador faz o mesmo e vê a mesma coisa).
+ *   - Se o jogador esteve fora (sem sinal de vida), o tempo fora conta como progresso offline.
+ *   - A janela recomeça a cada 10 min, depois de tempo offline, ou se ficar com muitas ações.
+ */
+import { ActionError, parseAction, recordingRng, type ActionResult } from '../core/actions';
+import { SLOTS } from '../core/items';
+import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
+import { migrate, newGame, offlineProgress, type GameState } from '../core/state';
+import { BALANCE, RARITY_ORDER } from '../data/balance';
+import type { Item } from '../data/types';
+
+export const WINDOW_MAX_MS = 10 * 60 * 1000;
+/** Sem pedidos há mais do que isto → o jogador fechou o jogo. */
+export const ONLINE_GRACE_MS = 90 * 1000;
+/** Tolerância para o relógio do navegador estar à frente. */
+const CLOCK_SLACK_MS = 3000;
+const MAX_ACTIONS_PER_WINDOW = 300;
+
+export interface SaveRow {
+  state: GameState;
+  window_state: GameState | null;
+  battle_seed: number;
+  window_start: number;
+  window_actions: LoggedAction[];
+  imported: boolean;
+  last_tick: number;
+}
+
+export interface GameRequest {
+  op: 'sync' | 'action';
+  action?: unknown;
+  /** ms desde o início da janela, segundo o navegador */
+  t?: number;
+  /** janela que o navegador julga estar a jogar */
+  seed?: number;
+  /** save local (só usado na criação da conta) */
+  localState?: unknown;
+}
+
+export interface OfflineSummary {
+  seconds: number;
+  kills: number;
+  gold: number;
+  keys: number;
+  materials: Record<string, number>;
+  leveled: string[];
+}
+
+export interface GameResponse {
+  windowState: GameState;
+  seed: number;
+  windowStart: number;
+  serverNow: number;
+  actions: LoggedAction[];
+  offline?: OfflineSummary | null;
+  result?: ActionResult;
+  error?: string;
+}
+
+export interface Log {
+  kind: string;
+  payload: Record<string, unknown>;
+}
+
+const newSeed = (random: () => number) => Math.floor(random() * 2 ** 31);
+
+/** Limpa um save vindo do navegador (só na criação da conta). Créditos nunca são importados. */
+export function sanitizeImport(raw: unknown): GameState {
+  const s = migrate((raw && typeof raw === 'object' ? raw : {}) as Partial<GameState>);
+  const num = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
+  s.credits = 0;
+  s.zone = Math.max(1, num(s.zone, 30));
+  s.wave = Math.max(1, num(s.wave, BALANCE.wavesPerZone));
+  s.gold = num(s.gold, 1_000_000);
+  s.bunkerKeys = num(s.bunkerKeys, BALANCE.bunkerKey.maxStored);
+  s.pity = num(s.pity, BALANCE.synth.pityEpicAfter - 1);
+  for (const id of Object.keys(s.heroes)) s.heroes[id] = { level: Math.max(1, num(s.heroes[id]?.level, 80)), xp: num(s.heroes[id]?.xp, 1e9) };
+  s.materials = Object.fromEntries(
+    Object.entries(s.materials ?? {})
+      .filter(([id]) => /^[a-z]+_t[1-4]$/.test(id))
+      .map(([id, n]) => [id, num(n, 5000)]),
+  );
+  s.items = (Array.isArray(s.items) ? s.items : [])
+    .filter((i: Item) => i && typeof i.uid === 'string' && SLOTS.includes(i.slot) && RARITY_ORDER.includes(i.rarity))
+    .slice(0, 200)
+    .map((i: Item) => ({
+      uid: i.uid.slice(0, 32),
+      slot: i.slot,
+      rarity: i.rarity,
+      level: Math.max(1, num(i.level, 40)),
+      stats: Object.fromEntries(Object.entries(i.stats ?? {}).map(([k, v]) => [k, num(v, 500)])),
+    }));
+  const uids = new Set(s.items.map((i) => i.uid));
+  s.equipment = Object.fromEntries(
+    Object.entries(s.equipment ?? {}).map(([hero, slots]) => [
+      hero,
+      Object.fromEntries(Object.entries(slots ?? {}).filter(([, uid]) => typeof uid === 'string' && uids.has(uid))),
+    ]),
+  );
+  s.lastSeen = Date.now();
+  return s;
+}
+
+export function handleRequest(
+  existing: SaveRow | null,
+  req: GameRequest,
+  now: number,
+  random: () => number,
+): { row: SaveRow; response: GameResponse; logs: Log[] } {
+  const logs: Log[] = [];
+
+  // 1) Conta nova: cria o save (importa o progresso local uma única vez)
+  let row: SaveRow;
+  if (!existing) {
+    const imported = !!req.localState;
+    const state = imported ? sanitizeImport(req.localState) : newGame();
+    state.lastSeen = now;
+    row = { state, window_state: state, battle_seed: newSeed(random), window_start: now, window_actions: [], imported, last_tick: now };
+    logs.push({ kind: imported ? 'create_import' : 'create', payload: { zone: state.zone } });
+  } else {
+    row = { ...existing, window_state: existing.window_state ?? existing.state, window_actions: existing.window_actions ?? [] };
+  }
+
+  // 2) Põe a janela em dia
+  const elapsed = Math.max(0, now - row.window_start);
+  const onlineUntil = Math.min(elapsed, Math.max(0, row.last_tick - row.window_start) + ONLINE_GRACE_MS);
+  const onlineMs = Math.floor(onlineUntil / STEP_MS) * STEP_MS;
+  let session = GameSession.replay(row.window_state!, row.battle_seed, row.window_actions, onlineMs);
+  let offline: OfflineSummary | null = null;
+  let rotate = elapsed > WINDOW_MAX_MS || row.window_actions.length >= MAX_ACTIONS_PER_WINDOW;
+
+  if (elapsed - onlineUntil > 60_000) {
+    // Esteve fora: o tempo depois do último sinal de vida conta como offline
+    session.state.lastSeen = row.window_start + onlineUntil;
+    offline = offlineProgress(session.state, now, random);
+    if (offline) logs.push({ kind: 'offline', payload: { seconds: Math.round(offline.seconds), kills: offline.kills, gold: offline.gold, keys: offline.keys } });
+    rotate = true;
+  }
+
+  if (rotate) {
+    row.window_state = structuredClone(session.state);
+    row.battle_seed = newSeed(random);
+    row.window_start = now;
+    row.window_actions = [];
+    session = new GameSession(row.window_state, row.battle_seed);
+  }
+  const nowMs = Math.floor((now - row.window_start) / STEP_MS) * STEP_MS;
+
+  // 3) Ação do jogador
+  let result: ActionResult | undefined;
+  let error: string | undefined;
+  if (req.op === 'action') {
+    try {
+      const action = parseAction(req.action);
+      const lastT = row.window_actions.at(-1)?.t ?? 0;
+      // instante pedido pelo navegador (se a janela for a mesma), senão agora
+      let t = req.seed === row.battle_seed && typeof req.t === 'number' && Number.isFinite(req.t) ? req.t : nowMs;
+      t = Math.floor(Math.min(Math.max(t, lastT), nowMs + CLOCK_SLACK_MS) / STEP_MS) * STEP_MS;
+
+      const replayed = GameSession.replay(row.window_state!, row.battle_seed, row.window_actions, t);
+      const { rng, rolls } = recordingRng(random);
+      const entry: LoggedAction = { t, at: now, action, rolls };
+      result = replayed.apply(entry, rng);
+      replayed.advanceTo(Math.max(t, nowMs));
+      session = replayed;
+      row.window_actions = [...row.window_actions, entry];
+      logs.push({ kind: `action:${action.type}`, payload: summarize(result) });
+    } catch (e) {
+      if (!(e instanceof ActionError)) throw e;
+      error = e.message;
+    }
+  }
+
+  // 4) Guarda
+  session.state.lastSeen = now;
+  row.state = session.state;
+  row.last_tick = now;
+
+  return {
+    row,
+    response: {
+      windowState: row.window_state!,
+      seed: row.battle_seed,
+      windowStart: row.window_start,
+      serverNow: now,
+      actions: row.window_actions,
+      offline,
+      result,
+      error,
+    },
+    logs,
+  };
+}
+
+function summarize(r: ActionResult): Record<string, unknown> {
+  if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
+  if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
+  if (r.type === 'dismantle') return { gold: r.gold };
+  return {};
+}
