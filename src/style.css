@@ -135,7 +135,7 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }
 
 /* ── Animação de fabricar ── */
 .forge { position: relative; height: 190px; overflow: hidden; border-radius: 8px; background: radial-gradient(circle at 50% 60%, #2a2238, #120f1a); }
-.bench { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); text-align: center; }
+.forge-bench { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); text-align: center; }
 .anvil { font-size: 64px; display: inline-block; animation: anvil 0.25s infinite alternate; }
 @keyframes anvil { from { transform: rotate(-4deg) scale(1); } to { transform: rotate(4deg) scale(1.06); } }
 .sparks::before, .sparks::after { content: '✦ ✧ ✦'; position: absolute; left: 50%; top: -10px; transform: translateX(-50%); color: #ffd36b; font-size: 14px; animation: spark 0.5s infinite; white-space: nowrap; }
@@ -162,7 +162,7 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }
 .reveal-card { perspective: 600px; }
 .reveal-card .card { animation: flip 0.55s ease-out; transform-origin: center; }
 @keyframes flip { from { transform: rotateY(90deg) scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
-.bench.broke .anvil { animation: none; filter: grayscale(1); }
+.forge-bench.broke .anvil { animation: none; filter: grayscale(1); }
 .forge-box .row2 { margin-top: 10px; }
 
 /* ── Aprimorar ── */

@@ -35,7 +35,7 @@ export async function playCraft(recipe: Recipe, catalysts: string[], pending: Pr
   openModal(
     `<h2>${recipe.icon} ${recipe.name}</h2>
      <div class="forge" id="forge">
-       <div class="bench" id="bench"><span class="anvil">🛠️</span><div class="sparks"></div></div>
+       <div class="forge-bench" id="bench"><span class="anvil">🛠️</span><div class="sparks"></div></div>
        ${flying}
        <div class="flash" id="flash"></div>
        <div class="rays" id="rays"></div>
