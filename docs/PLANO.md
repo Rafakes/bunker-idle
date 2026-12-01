@@ -239,7 +239,8 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 ## 10c. Tiers e ritmo (save v4, dez/2026)
 - **Tiers C → B → A → S → SS** (C/B nos baús iniciais; S a partir da zona 8; SS a partir da 15). Cada herói tem velocidade de ataque, crítico, esquiva e defesa próprios, **1 habilidade única** e passivas (C: 0 · B/A: 1 · S/SS: 2).
 - **Curva alvo** (minutos de jogo ativo, perfil normal): zona 2 ≤ 6 · zona 5 ≤ 35 · zona 7: 20–60 · zona 10: 40–100 · zona 12: 80–200 · zona 15: 200–600. Começo rápido de propósito.
-- **Simulador** (`src/sim/pacing.ts`, `npx tsx scripts/pacing.ts`): um bot joga 3 perfis de sorte (azarado só C, normal C/B/A, sortudo A/S/SS), mediana de 5 partidas. O teste `pacing.test.ts` falha se o jogo sair da curva. Azarado ≤ 1,8× o normal; sortudo ≥ 0,3×.
+- **Simulador** (`src/sim/pacing.ts`, `npx tsx scripts/pacing.ts`): um bot joga 3 perfis de sorte (azarado só C, normal C/B/A, sortudo A/S/SS), mediana de 5 partidas. O teste `pacing.test.ts` falha se o jogo sair da curva. Azarado ≤ 1,8× o normal; sortudo no máximo 2× mais rápido, conferido em todas as zonas 5–15.
+- **Ajustes de tier:** Seu Beto (torreta 6 s a cada 12 s, 0,5×) e Caio (320 vida, defesa 15, Muralha −30%) foram reduzidos para o sortudo não passar de 2×.
 - **Balanço atual:** vida dos zumbis ×2 base e ×1,38 por zona (zonas 1–4 mais leves); ouro por abate ×1,15 por zona; baús de receitas também nas zonas 12, 14 e 16.
 - **Telemetria:** o servidor regista cada zona nova (minutos ativos e de relógio, equipe) e cada sessão em `reward_log`. Views em `analytics`: `pacing_funnel`, `zone_times`, `sessions`, `stuck_now`. Painel “Ritmo do Bunker Idle” nos artefatos.
 

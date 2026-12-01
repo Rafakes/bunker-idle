@@ -3,12 +3,12 @@
  * Para ver a tabela completa: npx tsx scripts/pacing.ts
  */
 import { describe, expect, it } from 'vitest';
-import { PROFILES, medianPacing, checkPacing } from './pacing';
+import { PROFILES, medianPacing, checkPacing, checkSpread } from './pacing';
 
 describe('ritmo do jogo', () => {
   it('segue a curva alvo (zonas 2–15) nos três perfis de sorte', () => {
     const results = PROFILES.map((p) => medianPacing(p, 10));
-    const problems = checkPacing(results).flatMap((c) => c.problems);
+    const problems = [...checkPacing(results).flatMap((c) => c.problems), ...checkSpread(results)];
     expect(problems).toEqual([]);
   }, 120_000);
 });

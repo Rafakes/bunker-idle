@@ -49,8 +49,8 @@ export const TARGETS: Record<number, [number, number]> = {
   12: [80, 200],
   15: [200, 600],
 };
-/** O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto × (S/SS valem muito, mas sem quebrar o jogo). */
-export const SPREAD = { azar: 1.8, sorte: 0.3 };
+/** O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto × — no máximo 2× mais rápido (S/SS valem, sem quebrar o jogo). */
+export const SPREAD = { azar: 1.8, sorte: 0.5 };
 
 export interface PacingResult {
   profile: string;
@@ -217,10 +217,22 @@ export function checkPacing(results: PacingResult[]): PacingCheck[] {
     else {
       if (normal < target[0]) problems.push(`zona ${zone} rápida demais (${normal} min < ${target[0]})`);
       if (normal > target[1]) problems.push(`zona ${zone} lenta demais (${normal} min > ${target[1]})`);
-      if (azar !== undefined && azar > Math.max(normal * SPREAD.azar, normal + 5))
-        problems.push(`azarado ${azar} min — mais de ${SPREAD.azar}× o normal`);
-      if (sorte !== undefined && sorte < normal * SPREAD.sorte) problems.push(`sortudo ${sorte} min — menos de ${SPREAD.sorte}× o normal`);
     }
     return { zone, target, normal, azar, sorte, problems };
   });
+}
+
+/** Diferença de sorte em TODAS as zonas de 5 a 15 (não só nas zonas alvo). */
+export function checkSpread(results: PacingResult[]): string[] {
+  const by = Object.fromEntries(results.map((r) => [r.profile, r]));
+  const out: string[] = [];
+  for (let z = 5; z <= 15; z++) {
+    const normal = by.normal?.zones[z];
+    if (normal === undefined) continue;
+    const azar = by.azar?.zones[z];
+    const sorte = by.sorte?.zones[z];
+    if (azar !== undefined && azar > Math.max(normal * SPREAD.azar, normal + 5)) out.push(`zona ${z}: azarado ${azar} min — mais de ${SPREAD.azar}× o normal (${normal})`);
+    if (sorte !== undefined && sorte < Math.min(normal * SPREAD.sorte, normal - 5)) out.push(`zona ${z}: sortudo ${sorte} min — mais de ${(1 / SPREAD.sorte).toFixed(0)}× mais rápido que o normal (${normal})`);
+  }
+  return out;
 }

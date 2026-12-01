@@ -47,9 +47,9 @@ export const HEROES: HeroDef[] = [
     skill: { name: 'Chá Milagroso', kind: 'healAll', cd: 6, mult: 1.5, pct: 0.12, text: 'Cura TODA a equipe (1,5× ataque + 12% da vida), tira veneno.' },
     passives: [{ id: 'teamRegen', name: 'Sopa da Vó', value: 0.006, text: 'A equipe regenera 0,6% da vida por segundo.' }] },
   { id: 'caio', name: 'Caio', heroClass: 'guarda', profession: 'eletricista', element: 'fogo', rarity: 'raro',
-    baseHp: 340, baseAtk: 12, atkSpeed: 1.2, crit: 0.05, critMult: 1.5, dodge: 0, baseDef: 25,
-    skill: { name: 'Muralha', kind: 'taunt', cd: 9, dur: 5, reduce: 0.4, text: 'Por 5 s os zumbis só batem nele e a equipe toma 40% menos dano.' },
-    passives: [{ id: 'burnAttackers', name: 'Pele em Brasa', value: 0.5, text: 'Quem bate nele fica queimando por 3 s.' }] },
+    baseHp: 320, baseAtk: 12, atkSpeed: 1.2, crit: 0.05, critMult: 1.5, dodge: 0, baseDef: 15,
+    skill: { name: 'Muralha', kind: 'taunt', cd: 10, dur: 5, reduce: 0.3, text: 'Por 5 s os zumbis só batem nele; a equipe toma 30% menos dano.' },
+    passives: [{ id: 'burnAttackers', name: 'Pele em Brasa', value: 0.2, text: 'Quem bate nele fica queimando por 3 s.' }] },
 
   // ── Tier S ──
   { id: 'mel', name: 'Mel', heroClass: 'atirador', profession: 'ocultista', element: 'sombra', rarity: 'epico',
@@ -61,7 +61,7 @@ export const HEROES: HeroDef[] = [
     ] },
   { id: 'beto', name: 'Seu Beto', heroClass: 'engenheiro', profession: 'mecanico', element: 'toxico', rarity: 'epico',
     baseHp: 230, baseAtk: 18, atkSpeed: 1.0, crit: 0.08, critMult: 1.5, dodge: 0, baseDef: 15,
-    skill: { name: 'Torreta Pesada', kind: 'turret', aoe: true, cd: 11, dur: 12, mult: 0.6, text: 'Torreta pesada por 12 s: cada tiro acerta TODOS os zumbis (0,6×).' },
+    skill: { name: 'Torreta Pesada', kind: 'turret', aoe: true, cd: 12, dur: 6, mult: 0.5, text: 'Torreta pesada por 6 s: cada tiro acerta TODOS os 3 zumbis (0,5×).' },
     passives: [
       { id: 'poisonHits', name: 'Veneno Industrial', value: 0.25, text: 'Ataques envenenam o alvo por 3 s.' },
       { id: 'teamReduce', name: 'Blindagem Caseira', value: 0.1, text: 'A equipe toma 10% menos dano.' },

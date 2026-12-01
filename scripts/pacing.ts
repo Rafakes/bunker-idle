@@ -3,7 +3,7 @@
  * Uso: npx tsx scripts/pacing.ts [horas=10]   (grava docs/pacing.json)
  */
 import { writeFileSync } from 'node:fs';
-import { PROFILES, medianPacing, checkPacing } from '../src/sim/pacing';
+import { PROFILES, medianPacing, checkPacing, checkSpread } from '../src/sim/pacing';
 
 const HOURS = Number(process.argv[2] ?? 10);
 const SEEDS = [3, 7, 11, 19, 23];
@@ -17,6 +17,8 @@ console.log('zona | alvo (normal)  | azarado  | normal   | sortudo  | ');
 for (const c of checks) {
   console.log(`${String(c.zone).padStart(4)} | ${`${fmt(c.target[0])}–${fmt(c.target[1])}`.padEnd(14)} | ${fmt(c.azar).padEnd(8)} | ${fmt(c.normal).padEnd(8)} | ${fmt(c.sorte).padEnd(8)} | ${c.problems.length ? '⚠ ' + c.problems.join('; ') : 'ok'}`);
 }
+const spread = checkSpread(results);
+console.log(spread.length ? '\n⚠ Sorte:\n  ' + spread.join('\n  ') : '\nSorte: ok (azarado ≤ 1,8× · sortudo ≤ 2× mais rápido)');
 console.log('');
 for (const r of results) console.log(`${r.profile}: zona final ${r.finalZone}, maior parada ${r.longestStall.minutes} min na zona ${r.longestStall.zone}`);
 
