@@ -122,6 +122,12 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - **3 missões por dia** (reset 00:00 Brasília), sorteadas de 8 tipos (abater, chefe, anômalos, ouro, fabricar, aprimorar, abrir baús, Bunker). Cada uma dá **Baú de Ferro + ouro**; completar as 3 dá **Baú de Ouro**.
 - Baús e chaves **nunca** se compram nem se trocam — só se ganham a jogar (regra legal).
 
+### Heróis ★, recrutamento e Base ✅ (o molho, etapa 3)
+- **★ de promoção:** nível máximo = 20 × (★+1). No teto, o XP para; promover custa ouro (1.500 × 3^★) + materiais da profissão + Essência (tier da zona ou maior) e dá **+10% ataque e vida**. Saves antigos recebem a ★ que o nível já exigia.
+- **Recrutar:** Vó Dita (zona 5, 🪙20 mil), Caio (zona 10, 🪙150 mil), Mel (zona 15, 🪙800 mil), Seu Beto (zona 20, 🪙3 milhões). Chegam no nível 1.
+- **Base:** Arsenal (+4% ataque/nível, até 20), Enfermaria (+4% vida/nível, até 20), Rádio (+0,2% de anômalos/nível, até 10), Depósito (+2h offline/nível, até 4). Custo cresce rápido (×1,8 a ×4 por nível).
+- **Ouro:** offline rende **50%** do ouro; treino custa 25 × nível^2,2.
+
 ## 7. Bunkers (masmorras)
 
 - **1 entrada grátis por dia** (reset às 00:00, horário de Brasília).

@@ -6,6 +6,7 @@ import { HEROES } from '../data/heroes';
 import { materialId } from '../data/materials';
 import type { HeroDef, MaterialFamily, Rarity, Tier } from '../data/types';
 import type { GameState } from './state';
+import { tierForZone } from './drops';
 
 export const MAX_RANK = 9;
 export const RANK_STAT = 0.1;
@@ -29,8 +30,8 @@ const PROMO_FAMILY: Record<string, MaterialFamily> = {
 };
 
 /** Custo para passar de `rank` para `rank+1`. */
-export function promoteCost(def: HeroDef, rank: number) {
-  const tier = Math.min(4, 1 + Math.floor(rank / 2)) as Tier;
+export function promoteCost(def: HeroDef, rank: number, zone = 1) {
+  const tier = Math.min(4, Math.max(1 + Math.floor(rank / 2), tierForZone(zone))) as Tier;
   const fam = PROMO_FAMILY[def.profession];
   const cost: Record<string, number> = { [materialId(fam, tier)]: 20 * (rank + 1) };
   const ess = materialId('essencia', tier);
@@ -45,7 +46,7 @@ export function promoteInfo(state: GameState, id: string) {
   if (!def) throw new RosterError('Herói desconhecido');
   const rank = heroRank(state, def);
   const level = state.heroes[id]?.level ?? 1;
-  const cost = promoteCost(def, rank);
+  const cost = promoteCost(def, rank, state.zone);
   const missing = Object.entries(cost.materials).filter(([m, n]) => (state.materials[m] ?? 0) < n);
   return { def, rank, level, cap: levelCap(rank), maxed: rank >= MAX_RANK, atCap: level >= levelCap(rank), cost, missing, goldOk: state.gold >= cost.gold };
 }

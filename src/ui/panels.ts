@@ -438,7 +438,7 @@ function renderCamp(el: HTMLElement, ctx: PanelCtx) {
     <div class="buildings">${BUILDINGS.map((b) => {
       const lv = state.camp[b.id] ?? 0;
       const maxed = lv >= b.max;
-      const cost = buildCost(b, lv);
+      const cost = buildCost(b, lv, state.zone);
       const mats = Object.entries(cost.materials);
       const ok = !maxed && state.gold >= cost.gold && mats.every(([m, n]) => (state.materials[m] ?? 0) >= n);
       return `<div class="building">

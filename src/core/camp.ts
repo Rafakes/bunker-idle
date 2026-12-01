@@ -5,6 +5,7 @@ import { BALANCE } from '../data/balance';
 import { materialId } from '../data/materials';
 import type { MaterialFamily, Tier } from '../data/types';
 import type { GameState } from './state';
+import { tierForZone } from './drops';
 
 export type BuildingId = 'arsenal' | 'enfermaria' | 'radio' | 'deposito';
 
@@ -38,8 +39,9 @@ export const campHp = (s: CampState) => 1 + 0.04 * lv(s, 'enfermaria');
 export const anomalousChance = (s: CampState) => BALANCE.combat.anomalousChance + 0.002 * lv(s, 'radio');
 export const offlineHours = (s: CampState) => BALANCE.offlineMaxHours + 2 * lv(s, 'deposito');
 
-export function buildCost(b: Building, level: number) {
-  const tier = Math.min(4, 1 + Math.floor(level / 5)) as Tier;
+/** Material pedido: o tier da zona atual (o que está a cair) ou o do nível, o maior. */
+export function buildCost(b: Building, level: number, zone = 1) {
+  const tier = Math.min(4, Math.max(1 + Math.floor(level / 5), tierForZone(zone))) as Tier;
   return { gold: Math.round(b.baseGold * b.growth ** level), materials: { [materialId(b.family, tier)]: 10 * (level + 1) } };
 }
 
@@ -49,7 +51,7 @@ export function build(state: GameState, id: string) {
   const b = buildingById(id) ?? (() => { throw new CampError('Construção desconhecida'); })();
   const level = lv(state, b.id);
   if (level >= b.max) throw new CampError('Já está no máximo');
-  const cost = buildCost(b, level);
+  const cost = buildCost(b, level, state.zone);
   if (state.gold < cost.gold) throw new CampError('Ouro insuficiente');
   for (const [m, n] of Object.entries(cost.materials)) if ((state.materials[m] ?? 0) < n) throw new CampError('Materiais insuficientes');
   state.gold -= cost.gold;
