@@ -1,3 +1,4 @@
+import { HEROES } from '../data/heroes';
 import * as Phaser from 'phaser';
 import { drawBunkerBackground, drawZoneBackground, GROUND_Y, themeForZone, type Weather } from '../art/backgrounds';
 import { gridToCanvas, heroFrames, zombieFrames } from '../art/sprites';
@@ -13,7 +14,8 @@ const ELEMENT_COLOR: Record<Element, number> = {
   sombra: 0x9b6bff,
 };
 const ELEMENTS: Element[] = ['fogo', 'gelo', 'toxico', 'eletrico', 'sombra'];
-const HERO_IDS = ['bruno', 'lia', 'tiago', 'ana', 'nina', 'rui'];
+/** Todos os heróis do jogo (gerar a textura de cada um; faltar um = quadrado verde). */
+const HERO_IDS = HEROES.map((h) => h.id);
 
 export interface BattleHooks {
   /** Avança o jogo `deltaMs` e devolve os eventos desse intervalo (quem manda é o controlador). */
