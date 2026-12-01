@@ -409,7 +409,7 @@ export class Battle {
     z.attackTimer = 1.2;
     z.attackCount++;
 
-    const targetIndex = this.zombieTarget();
+    const targetIndex = this.zombieTarget(z);
     if (targetIndex < 0) return;
     const h = this.heroes[targetIndex];
     this.hurtHero(targetIndex, z.atk, true, z.id);
@@ -423,11 +423,18 @@ export class Battle {
     }
   }
 
-  /** Barricada puxa a atenção para o Guarda; senão ataca o primeiro herói vivo. */
-  private zombieTarget(): number {
+  /**
+   * Barricada puxa a atenção para o Guarda. Senão: Sombrios (não-chefe) atacam o
+   * ÚLTIMO herói vivo (pegam quem fica atrás); os outros atacam o PRIMEIRO.
+   */
+  private zombieTarget(z: { def: { element: string }; kind: string }): number {
     if (this.barricadeFor > 0) {
       const g = this.heroes.findIndex((h) => h.alive && h.def.heroClass === 'guarda');
       if (g >= 0) return g;
+    }
+    if (z.def.element === 'sombra' && z.kind !== 'boss') {
+      for (let i = this.heroes.length - 1; i >= 0; i--) if (this.heroes[i].alive) return i;
+      return -1;
     }
     return this.heroes.findIndex((h) => h.alive);
   }

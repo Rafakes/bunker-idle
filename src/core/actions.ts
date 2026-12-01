@@ -3,6 +3,7 @@
  * O servidor é quem decide: valida, aplica e guarda os números aleatórios usados (rolls),
  * para o navegador conseguir reproduzir exatamente o mesmo resultado.
  */
+import { moveInTeam, sortFormation } from './formation';
 import { claimGoal, GoalError, type GoalReward } from './goals';
 import type { ItemSlot } from '../data/types';
 import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
@@ -37,6 +38,8 @@ export type Action =
   | { type: 'unequip'; heroId: string; slot: ItemSlot }
   | { type: 'autoEquip' }
   | { type: 'toggleTeam'; heroId: string }
+  | { type: 'moveHero'; heroId: string; dir: 'front' | 'back' }
+  | { type: 'autoFormation' }
   | { type: 'challengeBoss' }
   | { type: 'claimGoal' }
   | { type: 'bunker'; typeId: BunkerTypeId };
@@ -58,7 +61,7 @@ export type ActionResult =
 export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
-export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build', 'evacuate', 'openStarterChest', 'openHeroChest']);
+export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'moveHero', 'autoFormation', 'challengeBoss', 'promote', 'build', 'evacuate', 'openStarterChest', 'openHeroChest']);
 
 export class ActionError extends Error {}
 
@@ -116,6 +119,13 @@ export function parseAction(raw: unknown): Action {
       return { type: 'autoEquip' };
     case 'toggleTeam':
       return { type: 'toggleTeam', heroId: str('heroId') };
+    case 'moveHero': {
+      const dir = str('dir');
+      if (dir !== 'front' && dir !== 'back') fail('Direção inválida');
+      return { type: 'moveHero', heroId: str('heroId'), dir };
+    }
+    case 'autoFormation':
+      return { type: 'autoFormation' };
     case 'challengeBoss':
       return { type: 'challengeBoss' };
     case 'bunker': {
@@ -242,6 +252,14 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
     case 'toggleTeam':
       hero(action.heroId);
       if (!toggleTeamMember(state, action.heroId)) fail('Equipe cheia ou vazia');
+      return { type: 'ok' };
+    case 'moveHero': {
+      const t = moveInTeam(state.teamIds, action.heroId, action.dir === 'front' ? -1 : 1) ?? fail('Não dá para mover');
+      state.teamIds = t;
+      return { type: 'ok' };
+    }
+    case 'autoFormation':
+      state.teamIds = sortFormation(state.teamIds);
       return { type: 'ok' };
     case 'challengeBoss':
       if (!state.farmMode) fail('Não há chefe para desafiar');

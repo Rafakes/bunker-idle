@@ -404,3 +404,23 @@ button.wide, .recipe, #enh-go { text-transform: none; }
 @keyframes evacfx { 0% { opacity: 0; } 10% { opacity: 1; } 70% { opacity: 1; background: #fff; } 100% { opacity: 0; background: #000; } }
 @keyframes heli { 0% { transform: translate(-60vw, 20px); } 40% { transform: translate(0, 0); } 70% { transform: translate(0, -6px); } 100% { transform: translate(60vw, -40vh); } }
 
+
+/* Formação */
+.front-label { display: flex; justify-content: space-between; font: 600 11px var(--px); color: var(--muted); margin: 0 2px 3px; }
+.slot-big { position: relative; }
+.slot-big.front { box-shadow: 0 0 0 2px #e5484d88, 0 0 10px #e5484d55; }
+.slot-big .pos { position: absolute; top: 2px; left: 4px; font: 700 10px/1 var(--px); font-style: normal; color: var(--muted); }
+.slot-big .role { position: absolute; top: 1px; right: 3px; font-size: 12px; font-style: normal; }
+.cover { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.cover span { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #0006; border: 1px solid #ffffff1a; }
+.cover .ok { color: #9be8ad; border-color: #4ec46e66; } .cover .no { color: #ff9b9b; border-color: #e5484d66; }
+.warn { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px;
+  background: #3a1d1f; border: 2px solid #e5484d88; }
+.warn button { margin-left: auto; }
+.tag-team.bench { background: #3a3550; color: var(--muted); }
+.explain { margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #0005; border: 1px solid #ffffff12; }
+.explain p { margin: 3px 0; font-size: 12.5px; line-height: 1.35; color: #d8d2e8; }
+.order-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; margin: 6px 0; }
+.order-row b { font-family: var(--px); font-size: 14px; text-align: center; color: var(--gold); }
+.order-row button { font-size: 12px; padding: 7px 4px; }
+#boss-btn { font-size: 12px; padding: 5px 9px; right: 6px; bottom: 6px; }

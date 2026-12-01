@@ -1,3 +1,4 @@
+import { insertByClass } from './formation';
 import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
 import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
@@ -263,7 +264,7 @@ export function toggleTeamMember(state: GameState, id: string): boolean {
     state.teamIds = state.teamIds.filter((x) => x !== id);
   } else {
     if (state.teamIds.length >= teamSize(state) || !isRecruited(state, id)) return false;
-    state.teamIds.push(id);
+    state.teamIds = insertByClass(state.teamIds, id);
   }
   return true;
 }

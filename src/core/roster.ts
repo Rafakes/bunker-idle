@@ -4,6 +4,7 @@
  * - Herói repetido no baú vira fragmentos desse herói, pedidos na promoção ★.
  * - Cada ★ aumenta o nível máximo em 20 e dá +10% de ataque e vida.
  */
+import { insertByClass } from './formation';
 import { BALANCE } from '../data/balance';
 import { HEROES, STARTER_POOL } from '../data/heroes';
 import { materialId } from '../data/materials';
@@ -39,7 +40,7 @@ export class RosterError extends Error {}
 function addHero(state: GameState, id: string) {
   state.recruited.push(id);
   state.heroes[id] = { level: 1, xp: 0, rank: baseRank(HEROES.find((h) => h.id === id)!) };
-  if (state.teamIds.length < teamSize(state)) state.teamIds.push(id);
+  if (state.teamIds.length < teamSize(state)) state.teamIds = insertByClass(state.teamIds, id);
 }
 
 /** Baú inicial grátis da conta nova: 1 herói aleatório (Comum ou Incomum). */

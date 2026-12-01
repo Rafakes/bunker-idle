@@ -27,7 +27,9 @@ export interface BattleHooks {
 }
 
 const SCALE = 2;
-const heroX = (i: number) => 26 + i * 31;
+/** Nº de heróis na luta atual: o 1º da fila (quem apanha) fica mais perto dos zumbis. */
+let teamN = 1;
+const heroX = (i: number) => 26 + (teamN - 1 - i) * 31;
 const zombieX = (i: number) => 236 + i * 44;
 
 interface HeroView {
@@ -129,6 +131,7 @@ export class BattleScene extends Phaser.Scene {
     this.heroViews.forEach((v) => v.sprite.destroy());
     this.zombieViews.forEach((v) => v.sprite.destroy());
     this.zombieViews.clear();
+    teamN = battle.heroes.length;
     this.heroViews = battle.heroes.map((h, i) => ({
       sprite: this.add.sprite(heroX(i), GROUND_Y, `hero_${h.def.id}_0`).setOrigin(0.5, 1).setScale(SCALE).setDepth(5 + i),
       lunge: { x: 0 },
@@ -331,7 +334,7 @@ export class BattleScene extends Phaser.Scene {
     const hy = GROUND_Y - 18;
 
     if (e.turret) {
-      const tx0 = heroX(b.heroes.length) + 4;
+      const tx0 = heroX(-1) + 4;
       this.tracers.push({ x1: tx0, y1: GROUND_Y - 8, x2: tx, y2: ty, color: 0xffe14d, until: time + 60, width: 1 });
       return;
     }
@@ -442,7 +445,7 @@ export class BattleScene extends Phaser.Scene {
 
     // Torreta do Engenheiro
     if (b.turretFor > 0) {
-      const x = heroX(b.heroes.length) - 2;
+      const x = heroX(-1) - 2;
       o.fillStyle(0x1a1420).fillRect(x - 1, GROUND_Y - 11, 12, 12);
       o.fillStyle(0x6b7280).fillRect(x, GROUND_Y - 10, 10, 6);
       o.fillStyle(0x9aa3b5).fillRect(x + 6, GROUND_Y - 9, 8, 2);

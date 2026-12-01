@@ -10,7 +10,7 @@ import { enhance, enhanceInfo } from './enhance';
 import { autoEquip, dismantle, equip, heroBonus } from './items';
 import { heroStats } from './combat';
 import type { Item } from '../data/types';
-import { grantXp, migrate, newGame as freshGame, offlineProgress, onKill, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
+import { createBattle, grantXp, migrate, newGame as freshGame, offlineProgress, onKill, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
 import { teamGame as newGame } from './testing';
 
 function simulate(battle: Battle, seconds: number) {
@@ -486,5 +486,27 @@ describe('começo guiado', () => {
     onWaveCleared(s, false);
     expect(s.farmMode).toBe(false);
     expect(s.wave).toBe(BALANCE.wavesPerZone);
+  });
+});
+
+import { insertByClass, isRecommended, moveInTeam, sortFormation } from './formation';
+
+describe('formação', () => {
+  it('guarda na frente, médico atrás; novos entram no lugar da classe', () => {
+    expect(sortFormation(['lia', 'ana', 'bruno', 'tiago', 'rui'])).toEqual(['bruno', 'rui', 'tiago', 'lia', 'ana']);
+    expect(insertByClass(['lia', 'ana'], 'bruno')).toEqual(['bruno', 'lia', 'ana']);
+    expect(insertByClass(['bruno', 'lia'], 'ana')).toEqual(['bruno', 'lia', 'ana']);
+    expect(isRecommended(['lia', 'bruno'])).toBe(false);
+    expect(moveInTeam(['a', 'b', 'c'], 'c', -1)).toEqual(['a', 'c', 'b']);
+    expect(moveInTeam(['a', 'b'], 'a', -1)).toBeNull();
+  });
+
+  it('zumbis batem no primeiro da fila', () => {
+    const s = freshGame();
+    s.recruited = ['bruno', 'lia']; s.teamIds = ['lia', 'bruno'];
+    const b = createBattle(s, createRng(1));
+    b.zombies.forEach((z) => (z.def = { ...z.def, element: 'gelo' }));
+    b.tick(3);
+    expect(b.heroes[0].hp).toBeLessThan(b.heroes[0].maxHp); // Lia (frente) apanha
   });
 });

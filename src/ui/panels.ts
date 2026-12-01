@@ -15,6 +15,7 @@ import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
 import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
 import { CHEST_CAP, CHEST_TIERS, MISSION_TEXT, missionIcon, totalChests } from '../core/progress';
 import { sfx } from '../game/sfx';
+import { isRecommended } from '../core/formation';
 import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, statRange } from '../core/synthesis';
 import { RECIPES, recipeById, type Recipe } from '../data/recipes';
 import { openEnhance, playCraft } from './craft';
@@ -42,6 +43,18 @@ export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
   ({ team: renderTeam, forge: renderForge, chests: renderChests, bunker: renderBunker, camp: renderCamp })[tab](el, ctx);
 }
 
+/** O que cada classe faz, em poucas palavras. */
+export const ROLE: Record<string, { icon: string; short: string; text: string }> = {
+  guarda: { icon: '🛡️', short: 'Tanque', text: 'Aguenta pancada. Barricada: os zumbis só batem nele e a equipe toma 30% menos dano.' },
+  batedor: { icon: '💨', short: 'Rápido', text: 'Ataca muito rápido. Emboscada: golpe duplo e o alvo toma +25% de dano.' },
+  incendiario: { icon: '🔥', short: 'Área', text: 'Coquetel: acerta TODOS os zumbis com dano dobrado.' },
+  engenheiro: { icon: '🔧', short: 'Torreta', text: 'Monta uma torreta que atira sozinha por 10 s.' },
+  atirador: { icon: '🎯', short: 'Dano', text: 'Muito dano num alvo. A cada 5 tiros, um tiro triplo. Frágil: melhor atrás.' },
+  medico: { icon: '➕', short: 'Cura', text: 'Cura o mais ferido e tira veneno. Acerta Sombrios invisíveis. Melhor no fim da fila.' },
+};
+const EL_NAME: Record<string, string> = { fogo: 'Fogo', gelo: 'Gelo', toxico: 'Tóxico', eletrico: 'Elétrico', sombra: 'Sombra' };
+const FIND: Record<string, string> = { mecanico: 'Metal', costureiro: 'Tecido', farmaceutico: 'Químicos', eletricista: 'Eletrônica', ocultista: 'Essência', saqueador: 'Ouro' };
+
 const coin = (n: number, size = 14) => `${icon('coin', size)}${fmt(n)}`;
 const stars = (rank: number, size = 'sm') =>
   `<span class="stars ${size}">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span></span>`;
@@ -55,14 +68,27 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   const owned = HEROES.filter((h) => isRecruited(state, h.id));
   const locked = HEROES.filter((h) => !isRecruited(state, h.id));
 
+  // Fila da batalha: o 1º apanha. Desenhada da direita (frente, perto dos zumbis) para a esquerda.
   const strip = Array.from({ length: BALANCE.team.full }, (_, i) => {
     if (i >= slots) return `<div class="slot-big locked">${icon('lock', 22)}<small>Zona ${BALANCE.team.fullAtZone}</small></div>`;
     const id = state.teamIds[i];
     const h = id ? heroDef(id) : undefined;
     if (!h) return `<div class="slot-big empty"><b>+</b><small>Vaga</small></div>`;
-    return `<button class="slot-big r-${h.rarity}" data-hero="${h.id}">
-      <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="44" height="46"><small>Nv ${state.heroes[h.id]?.level ?? 1}</small></button>`;
-  }).join('');
+    return `<button class="slot-big r-${h.rarity} ${i === 0 ? 'front' : ''}" data-hero="${h.id}">
+      <i class="pos">${i + 1}</i><i class="role">${ROLE[h.heroClass].icon}</i>
+      <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="44" height="46"><small>${ROLE[h.heroClass].short}</small></button>`;
+  }).reverse().join('');
+  const team = state.teamIds.map((id) => heroDef(id)!).filter(Boolean);
+  const front = team[0];
+  const has = (c: string) => team.some((h) => h.heroClass === c);
+  const recommended = isRecommended(state.teamIds);
+  const warn = front && !recommended
+    ? `<div class="warn">⚠️ <b>${front.name}</b> está na frente e apanha mais. ${has('guarda') ? 'Ponha o Guarda na frente.' : ''}
+       <button id="auto-form" class="gold small-btn">Organizar</button></div>`
+    : '';
+  const cover = [
+    ['🛡️ Tanque', has('guarda')], ['➕ Cura', has('medico')], ['🔥 Área', has('incendiario')],
+  ].map(([t, ok]) => `<span class="${ok ? 'ok' : 'no'}">${t} ${ok ? '✓' : '✗'}</span>`).join('');
 
   const grid = owned
     .sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)))
@@ -74,12 +100,12 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       const xpPct = capped ? 100 : Math.round((p.xp / BALANCE.xp.toNext(p.level)) * 100);
       const inTeam = state.teamIds.includes(h.id);
       return `<button class="hero-tile r-${h.rarity} ${inTeam ? 'in-team' : ''}" data-hero="${h.id}">
-        ${inTeam ? '<i class="tag-team">EQUIPE</i>' : ''}
+        ${inTeam ? '' : '<i class="tag-team bench">RESERVA</i>'}
         ${canTrain ? `<i class="tag-up">${icon('up', 14)}</i>` : capped && rank < MAX_RANK ? '<i class="tag-star">★</i>' : ''}
         <div class="glow g-${h.rarity}"><img class="portrait" src="${heroPortrait(h.id)}" alt="" width="56" height="60"></div>
         <b>${h.name}</b>
-        <small>Nv ${p.level} · ${ELEMENT_ICON[h.element]}</small>
-        ${stars(rank)}
+        <small>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short} · Nv ${p.level} · ${ELEMENT_ICON[h.element]}</small>
+        ${rank ? stars(rank) : ''}
         <div class="xp"><i style="width:${xpPct}%"></i></div>
       </button>`;
     })
@@ -90,8 +116,11 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       <h2>${icon('team', 20)} Equipe <small>${state.teamIds.length}/${slots}</small></h2>
       <button id="auto-equip" class="gold small-btn" ${state.items.length ? '' : 'disabled'}>✨ Melhores itens</button>
     </div>
+    <div class="front-label"><span>⬅ Trás</span><span>Frente ➜ 🧟</span></div>
     <div class="team-strip">${strip}</div>
-    <p class="hint">Toque num herói para ver detalhes, equipar e treinar.</p>
+    <div class="cover">${cover}</div>
+    ${warn}
+    <p class="hint">Os zumbis batem em quem está na <b>frente</b> (os Sombrios pegam o último). Toque num herói para detalhes e trocar a ordem.</p>
     <div class="hero-grid">${grid}</div>
     ${locked.length ? `<div class="section-head"><h2>📖 Coleção <small>${owned.length}/${HEROES.length}</small></h2></div>
     <p class="hint">Novos heróis saem de ${chestIcon('heroi', 16)} baús de herói. Repetidos viram 🧩 fragmentos.</p>
@@ -99,6 +128,9 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       <img class="portrait silhouette" src="${heroPortrait(h.id)}" alt="" width="40" height="42"><small>${RARITY_LABEL[h.rarity]}</small></div>`).join('')}</div>` : ''}`;
 
   el.querySelector('#auto-equip')?.addEventListener('click', () => void act({ type: 'autoEquip' }));
+  el.querySelector('#auto-form')?.addEventListener('click', async () => {
+    if (await act({ type: 'autoFormation' })) sfx.click();
+  });
   el.querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => b.addEventListener('click', () => openHero(ctx, b.dataset.hero!)));
 }
 
@@ -116,6 +148,7 @@ export function openHero(ctx: PanelCtx, heroId: string) {
   const inTeam = state.teamIds.includes(h.id);
   const xpPct = capped ? 100 : Math.round((p.xp / BALANCE.xp.toNext(p.level)) * 100);
   const frags = state.fragments[h.id] ?? 0;
+  const pos = state.teamIds.indexOf(h.id);
   const equip = SLOTS.map((slot) => {
     const uid = state.equipment[h.id]?.[slot];
     const item = uid ? findItem(state, uid) : undefined;
@@ -130,11 +163,18 @@ export function openHero(ctx: PanelCtx, heroId: string) {
        <div class="sheet-info">
          <span class="rarity-badge t-${h.rarity}">${RARITY_LABEL[h.rarity]}</span>
          <h2>${h.name}</h2>
-         <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small>
-         <small>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</small>
-         ${stars(rank, 'md')}${frags ? ` <i class="frags">🧩 ${frags}</i>` : ''}
+         <small>${ROLE[h.heroClass].icon} ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${EL_NAME[h.element]}</small>
+         ${rank ? stars(rank, 'md') : ''}${frags ? ` <i class="frags">🧩 ${frags}</i>` : ''}
        </div>
      </div>
+     <div class="explain">
+       <p><b>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short}</b> — ${ROLE[h.heroClass].text}</p>
+       <p><b>🔧 ${PROF_LABEL[h.profession]}</b> — acha mais <b>${FIND[h.profession]}</b> (+${Math.round(50 * (1 + 0.02 * (p.level - 1)))}%).</p>
+       <p><b>${ELEMENT_ICON[h.element]} ${EL_NAME[h.element]}</b> — dano ×1,5 em zumbis de ${({ gelo: 'fogo 🔥', fogo: 'gelo ❄️', eletrico: 'tóxico ☣️', toxico: 'elétrico ⚡', sombra: 'sombra 🌑' } as Record<string, string>)[h.element]}.</p>
+     </div>
+     ${inTeam ? `<div class="order-row"><button data-move="back" ${pos >= state.teamIds.length - 1 ? 'disabled' : ''}>⬅ Para trás</button>
+       <b>${pos === 0 ? 'Na frente' : `${pos + 1}º da fila`}</b>
+       <button data-move="front" ${pos <= 0 ? 'disabled' : ''}>Para frente ➜</button></div>` : ''}
      <div class="stat-row">
        <span>${icon('sword', 18, RARITY_TINT.comum)}<b>${st.atk}</b><small>Ataque</small></span>
        <span>${icon('heart', 18)}<b>${fmt(st.maxHp)}</b><small>Vida</small></span>
@@ -159,6 +199,12 @@ export function openHero(ctx: PanelCtx, heroId: string) {
         openHero(ctx, heroId);
       });
       box.querySelector('[data-promote]')?.addEventListener('click', () => openPromote(ctx, heroId));
+      box.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          await ctx.act({ type: 'moveHero', heroId, dir: b.dataset.move as 'front' | 'back' });
+          openHero(ctx, heroId);
+        }),
+      );
       box.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) =>
         b.addEventListener('click', () => openSlotPicker(ctx, heroId, b.dataset.slot as ItemSlot)),
       );
