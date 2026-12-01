@@ -112,6 +112,7 @@ export class GameController {
     this.windowStartLocal = performance.now() - (res.serverNow - res.windowStart);
     const target = Math.floor((res.serverNow - res.windowStart) / 100) * 100;
     this.session = GameSession.replay(res.windowState, res.seed, res.actions, target);
+    save(structuredClone(this.session.state)); // cópia local: abre já com os números certos
     this.onResync?.();
   }
 

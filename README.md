@@ -19,14 +19,21 @@ npx tsx scripts/simulate-keys.ts   # quantas Chaves de Bunker caem por semana
 ```
 src/
   data/    → definições: heróis, zumbis, materiais, balanceamento (BALANCE)
-  core/    → lógica pura (drops, síntese, bunker, progresso offline) — vai migrar para o servidor
-  game/    → cena Phaser (só visual)
+  core/    → lógica pura (combate, drops, síntese, bunker, ações, sessão) — corre no navegador E no servidor
+  server/  → lógica do servidor (janela, offline, validação)
+  net/     → ligação ao Supabase (login, chamadas)
+  game/    → cena Phaser (só visual) e controlador (online/local)
   ui/      → painéis HTML (heróis, materiais, síntese, bunker)
 docs/      → plano do jogo
 ```
+
+## Servidor (Supabase)
+- `supabase/migrations/` — tabelas (`saves`, `reward_log`) com RLS
+- `supabase/functions/game/` — Edge Function; `logic.js` é gerado com `npm run build:server` a partir de `src/server/handler.ts`
+- Depois de mudar a lógica do jogo: `npm run build:server` e fazer deploy da função `game`
 
 ## Regra de ouro
 Tudo o que dá recompensa fica em `src/core/` como funções puras com RNG com seed, para depois rodar **no servidor** (Fase 4). O navegador só mostra.
 
 ## Estado
-Fases 0–3 ✅ (fundação, combate, crafting, bunkers) · Ver o progresso nos [Milestones](../../milestones) e [Issues](../../issues).
+Fases 0–4 ✅ (fundação, combate, crafting, bunkers, arte, PWA, servidor) · Ver o progresso nos [Milestones](../../milestones) e [Issues](../../issues).

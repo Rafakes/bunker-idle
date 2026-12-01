@@ -182,6 +182,15 @@ Não sou advogado; vale validar com um. O ECA Digital proíbe **caixas de recomp
 | Pagamentos | Mercado Pago ou Stripe (Pix + cartão) via webhook | Pix é essencial no Brasil |
 | Hospedagem | Vercel (front) + Supabase (back) | Grátis no início |
 
+### Como o servidor e o navegador ficam iguais (implementado na Fase 4)
+- O combate avança sempre em **passos fixos de 100 ms** com **RNG com seed** → mesmo seed = mesma luta.
+- O servidor guarda uma **janela**: estado no início + seed + ações feitas (com o instante e os números aleatórios usados).
+- O navegador **reproduz a mesma janela** e mostra exatamente o que o servidor calcula; o servidor refaz a janela a cada pedido.
+- Ações sem sorte (treinar, equipar, equipe) aparecem na hora e o servidor confirma; ações com sorte (síntese, desmontar, Bunker) **esperam o servidor**, que sorteia.
+- Sem sinal de vida por 90 s → o resto do tempo conta como **offline** (sem passar chefes). A janela recomeça a cada 10 min.
+- Contas: **convidado automático** (sem email), que pode ser guardado com email depois sem perder progresso.
+- Tabelas com RLS: o jogador só **lê** o próprio save; só a Edge Function escreve. Tudo fica registado em `reward_log`.
+
 ### Regra de ouro: **o servidor manda**
 Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no servidor**: drops, síntese, bunker, progresso offline e mercado. O navegador só mostra a animação. Sem isto, haverá trapaça no 1º dia.
 
