@@ -8,6 +8,7 @@
  * Como tudo avança em passos fixos de 100 ms, os dois chegam exatamente ao mesmo resultado.
  * O navegador só mostra; o que conta é o que o servidor calcula.
  */
+import { anomalousChance } from './camp';
 import { BATTLE_ACTIONS, applyAction, replayRng, type Action, type ActionResult } from './actions';
 import { heroStats, type Battle, type BattleEvent } from './combat';
 import { createRng, type Rng } from './rng';
@@ -76,10 +77,11 @@ export class GameSession {
   /** Atualiza atributos dos heróis (nível/itens) sem interromper a luta. */
   refreshStats() {
     const team = teamWithLevels(this.state);
+    this.battle.anomalousChance = anomalousChance(this.state);
     this.battle.heroes.forEach((h, i) => {
       const m = team[i];
       if (!m || m.def.id !== h.def.id) return;
-      const s = heroStats(m.def, m.level, m.bonus);
+      const s = heroStats(m.def, m.level, m.bonus, m.mult);
       const pct = h.maxHp > 0 ? h.hp / h.maxHp : 1;
       Object.assign(h, { level: m.level, maxHp: s.maxHp, atk: s.atk, armor: s.armor, speedMult: s.speedMult, regen: s.regen });
       if (h.alive) h.hp = s.maxHp * pct;

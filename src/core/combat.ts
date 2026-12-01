@@ -72,6 +72,13 @@ export interface TeamMember {
   def: HeroDef;
   level: number;
   bonus?: ItemStats;
+  /** Multiplicadores de promoção (★) e da Base. */
+  mult?: StatMult;
+}
+
+export interface StatMult {
+  atk: number;
+  hp: number;
 }
 
 export interface BattleOptions {
@@ -83,14 +90,16 @@ export interface BattleOptions {
   script?: number[];
   /** Modo Bunker: sem reviver — se a equipe cair, acabou. */
   noRevive?: boolean;
+  /** Chance de zumbi anômalo (a Base/Rádio aumenta). */
+  anomalousChance?: number;
 }
 
-export function heroStats(def: HeroDef, level: number, bonus: ItemStats = {}) {
+export function heroStats(def: HeroDef, level: number, bonus: ItemStats = {}, m: StatMult = { atk: 1, hp: 1 }) {
   const mult = 1 + C.heroLevelGrowth * (level - 1);
   const d = bonus.def ?? 0;
   return {
-    maxHp: Math.round(def.baseHp * mult + (bonus.hp ?? 0)),
-    atk: Math.round((def.baseAtk * mult + (bonus.atk ?? 0)) * 10) / 10,
+    maxHp: Math.round((def.baseHp * mult + (bonus.hp ?? 0)) * m.hp),
+    atk: Math.round((def.baseAtk * mult + (bonus.atk ?? 0)) * m.atk * 10) / 10,
     armor: d / (d + 100),
     speedMult: 1 + (bonus.speed ?? 0) / 100,
     regen: bonus.heal ?? 0,
@@ -118,6 +127,7 @@ export class Battle {
   outcome: 'cleared' | 'wiped' | null = null;
   /** Tempo simulado em segundos. */
   elapsed = 0;
+  anomalousChance: number;
   private script?: number[];
   private noRevive: boolean;
   private accMs = 0;
@@ -128,10 +138,11 @@ export class Battle {
     this.rng = opts.rng;
     this.script = opts.script ? [...opts.script] : undefined;
     this.noRevive = !!opts.noRevive;
+    this.anomalousChance = opts.anomalousChance ?? C.anomalousChance;
     this.zone = opts.zone;
     this.wave = opts.wave;
-    this.heroes = opts.team.map(({ def, level, bonus }) => {
-      const s = heroStats(def, level, bonus);
+    this.heroes = opts.team.map(({ def, level, bonus, mult }) => {
+      const s = heroStats(def, level, bonus, mult);
       return {
         def, level, hp: s.maxHp, maxHp: s.maxHp, atk: s.atk, armor: s.armor, speedMult: s.speedMult, regen: s.regen, alive: true,
         attackTimer: this.rng() * 0.5, skillTimer: SKILL_COOLDOWN[def.heroClass] * 0.5,
@@ -160,7 +171,7 @@ export class Battle {
     for (let i = 0; i < C.zombiesPerWave; i++) {
       const def = ZOMBIES[Math.floor(this.rng() * ZOMBIES.length)];
       const isBoss = boss && i === 0;
-      const kind: KillKind = isBoss ? 'boss' : this.rng() < C.anomalousChance ? 'anomalous' : 'common';
+      const kind: KillKind = isBoss ? 'boss' : this.rng() < this.anomalousChance ? 'anomalous' : 'common';
       const hpMult = isBoss ? C.boss.hpMult : kind === 'anomalous' ? 3 : 1;
       const atkMult = isBoss ? C.boss.atkMult : kind === 'anomalous' ? 1.5 : 1;
       const maxHp = Math.round(def.hp * hpScale * hpMult);
@@ -436,8 +447,8 @@ export class Battle {
 /** Poder (⚡): resumo da força da equipe. */
 export function teamPower(team: TeamMember[]) {
   return Math.round(
-    team.reduce((s, { def, level, bonus }) => {
-      const st = heroStats(def, level, bonus);
+    team.reduce((s, { def, level, bonus, mult }) => {
+      const st = heroStats(def, level, bonus, mult);
       const effHp = st.maxHp / (1 - st.armor) + st.regen * 30;
       return s + st.atk * st.speedMult * 10 + effHp;
     }, 0),

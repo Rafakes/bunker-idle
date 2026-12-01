@@ -122,6 +122,52 @@ export const HERO_ART: Record<string, HeroArt> = {
       9: '............w',
     }),
   },
+  // Vó Dita — coque grisalho, avental verde, caneca de chá
+  dita: {
+    colors: { h: '#c9c9d2', c: '#4f8a5a', C: '#3a6a44', a: '#e8e8f0', s: '#e6b48f', S: '#b88560' },
+    overlay: overlay({
+      0: '...kkhhk',
+      1: '..khhhhhk',
+      9: '...kaaaak..kkk',
+      10: '...kaaaak.kwFk',
+      11: '..........kwwk',
+      12: '...........kk',
+    }),
+  },
+  // Caio — capacete vermelho de bombeiro e machado
+  caio: {
+    colors: { h: '#c0392b', c: '#d35400', C: '#8e3a10', a: '#f5b82e' },
+    overlay: overlay({
+      1: '..kkhhhhhkk',
+      2: '.khhhhhhhhhk',
+      3: '..kaaaaaaak',
+      7: '...........kWk',
+      8: '..........kWWWk',
+      9: '...........kwk',
+      10: '...........kwk',
+      11: '...........kwk',
+    }),
+  },
+  // Mel — capuz roxo e besta
+  mel: {
+    colors: { h: '#5b2a86', c: '#3c1f5c', C: '#2a1442', a: '#c084fc', W: '#6a4a2a' },
+    overlay: overlay({
+      3: '..khhhssssk',
+      4: '..khhsssask',
+      9: '........kWWWWWWk',
+      10: '.......kaWk..W',
+    }),
+  },
+  // Seu Beto — barba, colete laranja, chave grande
+  beto: {
+    colors: { h: '#6b6b6b', c: '#e67e22', C: '#a85a14', a: '#ffe14d', s: '#d9a07a', S: '#a8714f' },
+    overlay: overlay({
+      6: '...khhhhk..w.w',
+      7: '...kchhhck.www',
+      8: '............w',
+      9: '..kcaCccaCckw',
+    }),
+  },
   // Batedor — capuz e lenço, faca
   rui: {
     colors: { h: '#2f4a2a', c: '#3e5a34', C: '#2b4024', a: '#9ab83a' },

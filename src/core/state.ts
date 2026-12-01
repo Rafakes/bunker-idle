@@ -1,5 +1,7 @@
 import { BALANCE } from '../data/balance';
-import { HEROES } from '../data/heroes';
+import { HEROES, STARTING_HEROES } from '../data/heroes';
+import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
+import { baseRank, heroRank, isRecruited, levelCap, rankForLevel, RANK_STAT } from './roster';
 import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
 import { addChest, emptyChests, track, type Chests, type Daily } from './progress';
@@ -12,6 +14,8 @@ import { createRng, type Rng } from './rng';
 export interface HeroProgress {
   level: number;
   xp: number;
+  /** ★ de promoção (nível máximo = 20 × (★+1)) */
+  rank?: number;
 }
 
 export interface GameState {
@@ -36,6 +40,10 @@ export interface GameState {
   chests: Chests;
   /** missões do dia */
   daily: Daily | null;
+  /** heróis no bunker (os outros recrutam-se) */
+  recruited: string[];
+  /** níveis das construções da Base */
+  camp: Record<BuildingId, number>;
   lastBunkerDay: string | null;
   lastSeen: number;
   seed: number;
@@ -54,7 +62,7 @@ export function newGame(): GameState {
     wave: 1,
     farmMode: false,
     teamIds: HEROES.slice(0, TEAM_SIZE).map((h) => h.id),
-    heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0 }])),
+    heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0, rank: baseRank(h) }])),
     materials: {},
     items: [],
     equipment: {},
@@ -62,6 +70,8 @@ export function newGame(): GameState {
     blueprints: [...STARTING_RECIPES],
     chests: emptyChests(),
     daily: null,
+    recruited: [...STARTING_HEROES],
+    camp: emptyCamp(),
     lastBunkerDay: null,
     lastSeen: Date.now(),
     seed: Math.floor(Math.random() * 2 ** 31),
@@ -78,7 +88,13 @@ export function teamDefs(state: GameState): HeroDef[] {
 
 /** Equipe com nível e bônus dos itens — usada no combate e no Poder. */
 export function teamWithLevels(state: GameState): TeamMember[] {
-  return teamDefs(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1, bonus: heroBonus(state, def.id) }));
+  return teamDefs(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1, bonus: heroBonus(state, def.id), mult: heroMult(state, def) }));
+}
+
+/** Multiplicador de ataque/vida de um herói: ★ de promoção × Base. */
+export function heroMult(state: GameState, def: HeroDef) {
+  const r = 1 + RANK_STAT * (heroRank(state, def) - baseRank(def));
+  return { atk: r * campAtk(state), hp: r * campHp(state) };
 }
 
 /** Equipe vista pelos drops: profissão, nível e bônus da ferramenta. */
@@ -87,7 +103,7 @@ export function team(state: GameState): DropHero[] {
 }
 
 export function createBattle(state: GameState, rng: Rng) {
-  return new Battle({ team: teamWithLevels(state), zone: state.zone, wave: state.wave, rng });
+  return new Battle({ team: teamWithLevels(state), zone: state.zone, wave: state.wave, rng, anomalousChance: anomalousChance(state) });
 }
 
 // ───────── Recompensas e progressão ─────────
@@ -103,8 +119,18 @@ export function grantXp(state: GameState, amount: number): string[] {
   const leveled: string[] = [];
   for (const id of state.teamIds) {
     const p = (state.heroes[id] ??= { level: 1, xp: 0 });
+    const def = heroDef(id);
+    const cap = def ? levelCap(heroRank(state, def)) : Infinity;
+    if (p.level >= cap) {
+      p.xp = 0; // no teto: precisa de promoção
+      continue;
+    }
     p.xp += amount;
     while (p.xp >= BALANCE.xp.toNext(p.level)) {
+      if (p.level >= cap) {
+        p.xp = 0;
+        break;
+      }
       p.xp -= BALANCE.xp.toNext(p.level);
       p.level++;
       if (!leveled.includes(id)) leveled.push(id);
@@ -180,9 +206,14 @@ export function trainCost(state: GameState, id: string) {
   return BALANCE.xp.trainCost(state.heroes[id]?.level ?? 1);
 }
 
+export function atLevelCap(state: GameState, id: string) {
+  const def = heroDef(id);
+  return !!def && (state.heroes[id]?.level ?? 1) >= levelCap(heroRank(state, def));
+}
+
 export function trainHero(state: GameState, id: string): boolean {
   const cost = trainCost(state, id);
-  if (state.gold < cost) return false;
+  if (state.gold < cost || atLevelCap(state, id) || !isRecruited(state, id)) return false;
   state.gold -= cost;
   state.heroes[id].level++;
   state.heroes[id].xp = 0;
@@ -194,7 +225,7 @@ export function toggleTeamMember(state: GameState, id: string): boolean {
     if (state.teamIds.length <= 1) return false;
     state.teamIds = state.teamIds.filter((x) => x !== id);
   } else {
-    if (state.teamIds.length >= TEAM_SIZE) return false;
+    if (state.teamIds.length >= TEAM_SIZE || !isRecruited(state, id)) return false;
     state.teamIds.push(id);
   }
   return true;
@@ -207,13 +238,13 @@ export function toggleTeamMember(state: GameState, id: string): boolean {
  * mede abates/segundo e aplica ao tempo fora. No servidor será igual.
  */
 export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng) {
-  const seconds = Math.min(Math.max(0, (now - state.lastSeen) / 1000), BALANCE.offlineMaxHours * 3600);
+  const seconds = Math.min(Math.max(0, (now - state.lastSeen) / 1000), offlineHours(state) * 3600);
   state.lastSeen = now;
   if (seconds < 60) return null;
 
   const rng = rngIn ?? createRng(state.seed ^ Math.floor(now / 1000));
   const farmWave = state.wave === BALANCE.wavesPerZone ? BALANCE.wavesPerZone - 1 : state.wave;
-  const battle = new Battle({ team: teamWithLevels(state), zone: state.zone, wave: farmWave, rng });
+  const battle = new Battle({ team: teamWithLevels(state), zone: state.zone, wave: farmWave, rng, anomalousChance: anomalousChance(state) });
   const SAMPLE = 120;
   const counts: Record<KillKind, number> = { common: 0, boss: 0, anomalous: 0 };
   for (let t = 0; t < SAMPLE; t++) {
@@ -242,7 +273,7 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
     if (l.bunkerKey) keys++;
   }
   applyLoot(state, {
-    gold: Math.round(agg.gold * factor),
+    gold: Math.round(agg.gold * factor * BALANCE.offlineGoldRate),
     materials: Object.fromEntries(Object.entries(agg.materials).map(([id, n]) => [id, Math.round(n * factor)])),
     bunkerKey: false,
   });
@@ -263,6 +294,7 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
     keys: state.bunkerKeys - before.keys,
     materials,
     leveled: [...leveled],
+    limitHours: offlineHours(state),
   };
 }
 
@@ -305,6 +337,14 @@ export function migrate(old: Partial<GameState>): GameState {
   s.items = old.items ?? [];
   s.chests = { ...emptyChests(), ...(old.chests ?? {}) };
   s.daily = old.daily ?? null;
+  s.camp = { ...emptyCamp(), ...(old.camp ?? {}) };
+  s.recruited = Array.from(new Set([...STARTING_HEROES, ...((old.recruited ?? []) as string[]).filter((id) => heroDef(id))]));
+  // ★ nunca abaixo da raridade nem do que o nível já exige (saves antigos sem ★)
+  for (const h of HEROES) {
+    const p = (s.heroes[h.id] ??= { level: 1, xp: 0 });
+    p.rank = Math.min(9, Math.max(p.rank ?? 0, baseRank(h), rankForLevel(p.level)));
+  }
+  s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => s.recruited.includes(id));
   s.blueprints = Array.from(new Set([...STARTING_RECIPES, ...((old.blueprints ?? []) as string[]).filter((id) => RECIPES.some((r) => r.id === id))]));
   s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
   if (s.teamIds.length === 0) s.teamIds = base.teamIds;

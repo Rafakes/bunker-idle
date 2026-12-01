@@ -13,6 +13,8 @@ export const BALANCE = {
   bunkerFreePerDay: 1,
 
   offlineMaxHours: 8,
+  /** Offline rende só esta fração do ouro (jogar ativo compensa mais). */
+  offlineGoldRate: 0.5,
 
   synth: {
     rarityWeights: { comum: 60, incomum: 25, raro: 11, epico: 3.5, lendario: 0.5 } as Record<Rarity, number>,
@@ -42,7 +44,7 @@ export const BALANCE = {
   xp: {
     perKill: 2, // × zona
     toNext: (level: number) => Math.floor(15 * level ** 1.5),
-    trainCost: (level: number) => Math.floor(40 * level ** 1.6),
+    trainCost: (level: number) => Math.floor(25 * level ** 2.2),
   },
 } as const;
 

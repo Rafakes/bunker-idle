@@ -331,3 +331,58 @@ describe('baús e missões (etapa 2)', () => {
     expect(ensureDaily(s, Date.UTC(2026, 11, 2, 15), createRng(1))).toBe(true); // dia seguinte
   });
 });
+
+import { levelCap, promote, recruit } from './roster';
+import { build, buildCost, BUILDINGS, campAtk } from './camp';
+import { atLevelCap, trainHero } from './state';
+import { teamPower } from './combat';
+
+describe('heróis e Base (etapa 3)', () => {
+  it('nível para no teto da ★ e promoção abre mais 20 níveis', () => {
+    const s = newGame();
+    grantXp(s, 1e9);
+    expect(s.heroes.bruno.level).toBe(levelCap(0)); // 20
+    expect(atLevelCap(s, 'bruno')).toBe(true);
+    expect(trainHero(s, 'bruno')).toBe(false);
+    s.gold = 1e6;
+    s.materials.metal_t1 = 999;
+    s.materials.essencia_t1 = 999;
+    const before = teamPower(teamWithLevels(s));
+    expect(promote(s, 'bruno')).toBe(1);
+    expect(teamPower(teamWithLevels(s))).toBeGreaterThan(before);
+    grantXp(s, 1e9);
+    expect(s.heroes.bruno.level).toBe(40);
+  });
+
+  it('recrutar exige zona e ouro; não recrutado não entra na equipe', () => {
+    const s = newGame();
+    s.gold = 1e7;
+    expect(() => recruit(s, 'dita')).toThrow('zona 5');
+    s.zone = 5;
+    recruit(s, 'dita');
+    expect(s.recruited).toContain('dita');
+    expect(s.gold).toBe(1e7 - 20_000);
+  });
+
+  it('construir sobe o nível, gasta ouro e materiais e dá bônus', () => {
+    const s = newGame();
+    const arsenal = BUILDINGS[0];
+    s.gold = buildCost(arsenal, 0).gold;
+    s.materials.metal_t1 = 10;
+    build(s, 'arsenal');
+    expect(s.camp.arsenal).toBe(1);
+    expect(s.gold).toBe(0);
+    expect(campAtk(s)).toBeCloseTo(1.04);
+    expect(() => build(s, 'arsenal')).toThrow();
+  });
+
+  it('save antigo: ★ acompanha o nível (ninguém perde nada)', () => {
+    const old = newGame() as Partial<ReturnType<typeof newGame>>;
+    old.heroes = { bruno: { level: 93, xp: 0 } };
+    delete old.recruited;
+    const s = migrate(old);
+    expect(levelCap(s.heroes.bruno.rank!)).toBeGreaterThanOrEqual(93);
+    expect(s.recruited).toContain('nina');
+    expect(s.recruited).not.toContain('mel');
+  });
+});

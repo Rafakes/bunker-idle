@@ -7,14 +7,16 @@ import { BUNKER_TYPES, BUNKER_ZONE_OFFSET, isUnlocked, TOTAL_ROOMS, type BunkerT
 import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
 import { equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
-import { heroDef, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
+import { atLevelCap, heroDef, heroMult, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
+import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo } from '../core/roster';
+import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
 import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, statRange } from '../core/synthesis';
 import { RECIPES, recipeById, type Recipe } from '../data/recipes';
 import { FAMILY_ICON, openEnhance, playCraft } from './craft';
 import { enhanceInfo } from '../core/enhance';
 import { CLASS_LABEL, closeModal, ELEMENT_ICON, FAMILY_LABEL, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
 
-export type Tab = 'team' | 'items' | 'materials' | 'synth' | 'bunker';
+export type Tab = 'team' | 'items' | 'materials' | 'synth' | 'bunker' | 'camp';
 
 export interface PanelCtx {
   state: GameState;
@@ -27,14 +29,15 @@ export interface PanelCtx {
 }
 
 export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
-  ({ team: renderTeam, items: renderItems, materials: renderMaterials, synth: renderSynth, bunker: renderBunker })[tab](el, ctx);
+  ({ team: renderTeam, items: renderItems, materials: renderMaterials, synth: renderSynth, bunker: renderBunker, camp: renderCamp })[tab](el, ctx);
 }
 
 // ───────────────────────── Heróis ─────────────────────────
 
 function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
-  const sorted = [...HEROES].sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)));
+  const sorted = HEROES.filter((h) => isRecruited(state, h.id)).sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)));
+  const locked = HEROES.filter((h) => h.recruit && !isRecruited(state, h.id));
   el.innerHTML = `
     <div class="panel-head">
       <p class="muted">Equipe: ${state.teamIds.length}/${TEAM_SIZE}</p>
@@ -43,7 +46,10 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
     <div class="cards">${sorted
       .map((h) => {
         const p = state.heroes[h.id] ?? { level: 1, xp: 0 };
-        const st = heroStats(h, p.level, heroBonus(state, h.id));
+        const st = heroStats(h, p.level, heroBonus(state, h.id), heroMult(state, h));
+        const rank = heroRank(state, h);
+        const cap = levelCap(rank);
+        const capped = atLevelCap(state, h.id);
         const inTeam = state.teamIds.includes(h.id);
         const cost = trainCost(state, h.id);
         const xpPct = Math.round((p.xp / BALANCE.xp.toNext(p.level)) * 100);
@@ -55,21 +61,43 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
         return `<div class="card r-${h.rarity} ${inTeam ? '' : 'bench'}">
           <div class="hero-head">
             <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
-            <div><b>${h.name} <small>Nv. ${p.level}</small></b>
+            <div><b>${h.name} <small>Nv. ${p.level}/${cap}</small></b>
+            <small class="stars">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span></small>
             <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small></div>
           </div>
           <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
           <span>⚔️ ${st.atk} · ❤️ ${fmt(st.maxHp)}${st.armor ? ` · 🛡️ ${Math.round(st.armor * 100)}%` : ''}</span>
-          <div class="xp"><i style="width:${xpPct}%"></i></div>
+          <div class="xp ${capped ? 'capped' : ''}"><i style="width:${capped ? 100 : xpPct}%"></i></div>
           <div class="slots">${slots}</div>
           <div class="row2">
-            <button data-train="${h.id}" ${state.gold < cost ? 'disabled' : ''}>Treinar 🪙${fmt(cost)}</button>
+            ${capped
+              ? `<button data-promote="${h.id}" class="gold" ${rank >= MAX_RANK ? 'disabled' : ''}>${rank >= MAX_RANK ? '★ Máximo' : '★ Promover'}</button>`
+              : `<button data-train="${h.id}" ${state.gold < cost ? 'disabled' : ''}>Treinar 🪙${fmt(cost)}</button>`}
             <button data-toggle="${h.id}" class="${inTeam ? 'active' : ''}">${inTeam ? '✓ Equipe' : '+ Equipe'}</button>
           </div>
         </div>`;
       })
-      .join('')}</div>`;
+      .join('')}</div>
+    ${locked.length ? `<h3>🧑‍🤝‍🧑 Sobreviventes para recrutar</h3><div class="cards">${locked.map((h) => {
+      const r = h.recruit!;
+      const open = state.zone >= r.zone;
+      return `<div class="card r-${h.rarity} ${open ? '' : 'locked'}">
+        <div class="hero-head">
+          <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
+          <div><b>${h.name}</b><small>${RARITY_LABEL[h.rarity]} · ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]}</small></div>
+        </div>
+        <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
+        <span>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp} <small class="muted">(nível 1)</small></span>
+        <button data-recruit="${h.id}" class="${open ? 'gold' : ''}" ${open && state.gold >= r.gold ? '' : 'disabled'}>${open ? `Recrutar 🪙${fmt(r.gold)}` : `🔒 Zona ${r.zone}`}</button>
+      </div>`;
+    }).join('')}</div>` : ''}`;
 
+  el.querySelectorAll<HTMLButtonElement>('[data-recruit]').forEach((b) =>
+    b.addEventListener('click', () => void act({ type: 'recruit', heroId: b.dataset.recruit! })),
+  );
+  el.querySelectorAll<HTMLButtonElement>('[data-promote]').forEach((b) =>
+    b.addEventListener('click', () => openPromote(ctx, b.dataset.promote!)),
+  );
   el.querySelector('#auto-equip')?.addEventListener('click', () => {
     void act({ type: 'autoEquip' });
   });
@@ -85,6 +113,43 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   );
   el.querySelectorAll<HTMLButtonElement>('.slot').forEach((b) =>
     b.addEventListener('click', () => openSlotPicker(ctx, b.dataset.hero!, b.dataset.slot as ItemSlot)),
+  );
+}
+
+/** Modal de promoção ★: mostra custo e o que ganha. */
+function openPromote(ctx: PanelCtx, heroId: string) {
+  const i = promoteInfo(ctx.state, heroId);
+  const rows = Object.entries(i.cost.materials)
+    .map(([m, n]) => {
+      const have = ctx.state.materials[m] ?? 0;
+      return `<li class="${have < n ? 'missing' : ''}"><span>${materialById(m)?.name} <small>T${materialById(m)?.tier}</small></span><b>${fmt(have)}/${fmt(n)}</b></li>`;
+    })
+    .join('');
+  const ok = i.goldOk && !i.missing.length;
+  openModal(
+    `<h2>★ Promover ${i.def.name}</h2>
+     <p class="stars big">${'★'.repeat(i.rank)}<b>★</b></p>
+     <ul class="list">
+       <li><span>Nível máximo</span><b>${i.cap} → ${i.cap + 20}</b></li>
+       <li><span>Ataque e vida</span><b>+10%</b></li>
+     </ul>
+     <h3>Custo</h3>
+     <ul class="list">
+       <li class="${i.goldOk ? '' : 'missing'}"><span>🪙 Ouro</span><b>${fmt(i.cost.gold)}</b></li>
+       ${rows}
+     </ul>
+     <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : 'Falta material ou ouro'}</button>`,
+    (box) => {
+      box.querySelector('#promo-go')?.addEventListener('click', async () => {
+        const r = await ctx.act({ type: 'promote', heroId });
+        closeModal();
+        if (r) {
+          const card = document.querySelector('#panel');
+          card?.classList.add('promoted');
+          setTimeout(() => card?.classList.remove('promoted'), 900);
+        }
+      });
+    },
   );
 }
 
@@ -364,10 +429,39 @@ function renderBunker(el: HTMLElement, { state, startBunker, bunkerRunning }: Pa
   );
 }
 
+// ───────────────────────── Base ─────────────────────────
+
+function renderCamp(el: HTMLElement, ctx: PanelCtx) {
+  const { state, act } = ctx;
+  el.innerHTML = `
+    <p class="muted">Melhore o bunker: bônus permanentes para toda a equipe.</p>
+    <div class="buildings">${BUILDINGS.map((b) => {
+      const lv = state.camp[b.id] ?? 0;
+      const maxed = lv >= b.max;
+      const cost = buildCost(b, lv);
+      const mats = Object.entries(cost.materials);
+      const ok = !maxed && state.gold >= cost.gold && mats.every(([m, n]) => (state.materials[m] ?? 0) >= n);
+      return `<div class="building">
+        <span class="b-icon">${b.icon}</span>
+        <div class="b-body">
+          <b>${b.name} <small>Nv. ${lv}/${b.max}</small></b>
+          <small>${b.effect(lv)}${maxed ? '' : ` → <b class="up">${b.effect(lv + 1)}</b>`}</small>
+          <div class="bar"><i style="width:${(lv / b.max) * 100}%"></i></div>
+          ${maxed ? '' : `<small class="muted">🪙${fmt(cost.gold)} · ${mats.map(([m, n]) => `${materialById(m)?.name} ${fmt(state.materials[m] ?? 0)}/${fmt(n)}`).join(' · ')}</small>`}
+        </div>
+        <button data-build="${b.id}" class="${ok ? 'gold' : ''}" ${ok ? '' : 'disabled'}>${maxed ? 'Máx.' : 'Melhorar'}</button>
+      </div>`;
+    }).join('')}</div>
+    <p class="muted small">Limite offline atual: ${offlineHours(state)}h</p>`;
+  el.querySelectorAll<HTMLButtonElement>('[data-build]').forEach((b) =>
+    b.addEventListener('click', () => void act({ type: 'build', id: b.dataset.build! })),
+  );
+}
+
 // ───────────────────────── Offline ─────────────────────────
 
 export function offlineSummaryHtml(r: {
-  seconds: number; kills: number; gold: number; keys: number; materials: Record<string, number>; leveled: string[];
+  seconds: number; kills: number; gold: number; keys: number; materials: Record<string, number>; leveled: string[]; limitHours?: number;
 }) {
   const h = Math.floor(r.seconds / 3600);
   const m = Math.round((r.seconds % 3600) / 60);
@@ -377,7 +471,7 @@ export function offlineSummaryHtml(r: {
   const names = r.leveled.map((id) => HEROES.find((x) => x.id === id)?.name).filter(Boolean).join(', ');
   return `
     <h2>Enquanto você estava fora</h2>
-    <p class="muted">${h > 0 ? `${h}h ` : ''}${m}min · limite ${BALANCE.offlineMaxHours}h</p>
+    <p class="muted">${h > 0 ? `${h}h ` : ''}${m}min · limite ${r.limitHours ?? BALANCE.offlineMaxHours}h</p>
     <ul class="list">
       <li><span>🧟 Zumbis abatidos</span><b>${fmt(r.kills)}</b></li>
       <li><span>🪙 Ouro</span><b>+${fmt(r.gold)}</b></li>

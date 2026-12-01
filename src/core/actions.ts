@@ -7,11 +7,13 @@ import type { ItemSlot } from '../data/types';
 import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
 import { autoEquip, dismantle, equip, findItem, SLOTS, unequip } from './items';
 import type { Rng } from './rng';
-import { challengeBoss, heroDef, toggleTeamMember, trainHero, type GameState } from './state';
+import { challengeBoss, heroDef, toggleTeamMember, trainHero, atLevelCap, type GameState } from './state';
 import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
 import { enhance, EnhanceError } from './enhance';
 import { ChestError, openChest, type ChestRewards } from './chests';
 import { claimMission, MissionError, track } from './progress';
+import { isRecruited, promote, recruit, RosterError } from './roster';
+import { build, CampError } from './camp';
 import type { ChestTier } from '../data/types';
 import type { Item } from '../data/types';
 
@@ -20,6 +22,9 @@ export type Action =
   | { type: 'enhance'; uid: string }
   | { type: 'openChest'; tier: ChestTier }
   | { type: 'claimMission'; id: string }
+  | { type: 'promote'; heroId: string }
+  | { type: 'recruit'; heroId: string }
+  | { type: 'build'; id: string }
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'train'; heroId: string }
@@ -43,7 +48,7 @@ export type ActionResult =
 export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
-export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss']);
+export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'challengeBoss', 'promote', 'build']);
 
 export class ActionError extends Error {}
 
@@ -79,6 +84,12 @@ export function parseAction(raw: unknown): Action {
       return { type: 'dismantle', uid: str('uid') };
     case 'train':
       return { type: 'train', heroId: str('heroId') };
+    case 'promote':
+      return { type: 'promote', heroId: str('heroId') };
+    case 'recruit':
+      return { type: 'recruit', heroId: str('heroId') };
+    case 'build':
+      return { type: 'build', id: str('id') };
     case 'equip':
       return { type: 'equip', heroId: str('heroId'), uid: str('uid') };
     case 'unequip':
@@ -149,8 +160,22 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
     }
     case 'train':
       hero(action.heroId);
+      if (!isRecruited(state, action.heroId)) fail('Herói não recrutado');
+      if (atLevelCap(state, action.heroId)) fail('Nível máximo — promova o herói ★');
       if (!trainHero(state, action.heroId)) fail('Ouro insuficiente');
       return { type: 'ok' };
+    case 'promote':
+    case 'recruit':
+    case 'build':
+      try {
+        if (action.type === 'promote') promote(state, action.heroId);
+        else if (action.type === 'recruit') recruit(state, action.heroId);
+        else build(state, action.id);
+        return { type: 'ok' };
+      } catch (e) {
+        if (e instanceof RosterError || e instanceof CampError) fail(e.message);
+        throw e;
+      }
     case 'equip':
       hero(action.heroId);
       if (!findItem(state, action.uid)) fail('Item não existe');

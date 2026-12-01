@@ -18,7 +18,7 @@ body { margin: 0; }
 .battle { border: 3px solid var(--gold); border-radius: 8px; overflow: hidden; background: #1c1a26; }
 #zone-label { padding: 4px 8px; font-size: 13px; background: #000a; }
 #game { width: 100%; aspect-ratio: 2 / 1; }
-.tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0; }
+.tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
 button { font: inherit; font-weight: 700; color: var(--text); background: var(--panel); border: 2px solid #3a3550; border-radius: 6px; padding: 10px 4px; cursor: pointer; text-transform: capitalize; }
 button.active, button:not(:disabled):active { border-color: var(--gold); }
 button:disabled { opacity: 0.4; }
@@ -47,7 +47,7 @@ button:disabled { opacity: 0.4; }
 .modal-box { background: var(--panel); border: 3px solid var(--gold); border-radius: 10px; padding: 16px; width: min(420px, 100%); }
 .modal-box h2 { margin: 0 0 4px; color: var(--gold); font-size: 18px; }
 
-.tabs button { font-size: 13px; padding: 10px 2px; }
+.tabs button { font-size: 12px; padding: 10px 1px; letter-spacing: -0.2px; }
 button.gold { background: var(--gold); color: #1c1a26; border-color: var(--gold); }
 button.danger { background: #b3262b; border-color: #ff6b6b; }
 button.wide { width: 100%; margin: 8px 0; }
@@ -193,3 +193,22 @@ button.wide, .recipe, #enh-go { text-transform: none; }
 .chest-slot:disabled { opacity: 0.4; box-shadow: none; }
 .center { text-align: center; }
 .small { font-size: 12px; }
+
+/* ── Heróis ★ e Base (etapa 3) ── */
+.stars { color: var(--gold); letter-spacing: -1px; font-size: 10px; }
+.stars span { color: #ffffff22; }
+.stars.big { font-size: 26px; text-align: center; margin: 4px 0; }
+.stars.big b { color: #fff; text-shadow: 0 0 10px var(--gold); animation: jolt 0.6s 2; display: inline-block; }
+.xp.capped i { background: var(--gold); }
+.card.locked { opacity: 0.5; filter: grayscale(0.7); }
+.card > button { margin-top: 4px; padding: 6px 2px; font-size: 11px; text-transform: none; }
+.list li.missing b, .list li.missing span { color: #e5484d; }
+#panel.promoted { animation: jolt 0.4s; }
+.buildings { display: flex; flex-direction: column; gap: 8px; }
+.building { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--panel); border-radius: 8px; border: 1px solid #ffffff14; }
+.b-icon { font-size: 30px; }
+.b-body { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.b-body .bar { height: 5px; background: #0006; border-radius: 3px; overflow: hidden; }
+.b-body .bar i { display: block; height: 100%; background: var(--gold); }
+.b-body .up { color: #7ee787; }
+.building button { text-transform: none; white-space: nowrap; }

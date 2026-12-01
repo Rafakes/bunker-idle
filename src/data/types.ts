@@ -16,6 +16,8 @@ export interface HeroDef {
   baseHp: number;
   baseAtk: number;
   skill: string;
+  /** Herói bloqueado: recruta-se a partir desta zona, pagando ouro. */
+  recruit?: { zone: number; gold: number };
 }
 
 export interface ZombieDef {
