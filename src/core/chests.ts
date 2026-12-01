@@ -2,6 +2,7 @@
  * Abrir baús (ganhos a jogar — nunca comprados nem vendidos).
  * Madeira < Ferro < Ouro: mais materiais, essência, chance de item e de planta nova.
  */
+import { BALANCE } from '../data/balance';
 import { FAMILIES, materialId } from '../data/materials';
 import { recipeFor } from '../data/recipes';
 import type { ChestTier, Item, Tier } from '../data/types';
@@ -54,4 +55,26 @@ export function openChest(state: GameState, tier: ChestTier, rng: Rng): ChestRew
   state.items.push(...items);
   track(state, 'open');
   return { tier, gold, materials, items, blueprint };
+}
+
+export interface RecipeChestResult {
+  blueprint: string | null;
+  /** quando já conhece tudo o que o baú podia dar */
+  consolation: { gold: number; essence: string } | null;
+}
+
+/** Abre um baú de receitas: uma planta nova até o tier da zona (às vezes o seguinte). */
+export function openRecipeChest(state: GameState, rng: Rng): RecipeChestResult {
+  if (state.recipeChests <= 0) throw new ChestError('Não tem baú de receitas');
+  state.recipeChests -= 1;
+  const t = tierForZone(state.maxZone);
+  const max = Math.min(4, t + (rng() < BALANCE.recipeChest.nextTier ? 1 : 0)) as Tier;
+  const blueprint = grantBlueprint(state, max, rng);
+  track(state, 'open');
+  if (blueprint) return { blueprint, consolation: null };
+  const essence = materialId('essencia', t);
+  const gold = 200 * state.zone;
+  state.materials[essence] = (state.materials[essence] ?? 0) + 2;
+  state.gold += gold;
+  return { blueprint: null, consolation: { gold, essence } };
 }

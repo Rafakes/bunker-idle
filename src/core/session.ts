@@ -96,7 +96,7 @@ export class GameSession {
   }
 
   private onBattleAction(action: Action) {
-    if (action.type === 'toggleTeam' || action.type === 'evacuate') {
+    if (action.type === 'toggleTeam' || action.type === 'evacuate' || action.type === 'chooseStarter' || action.type === 'openHeroChest') {
       // equipe diferente (ou evacuação) → luta nova (seed derivado, igual nos dois lados)
       this.rebuilds++;
       this.battle = createBattle(this.state, createRng((this.seed ^ Math.imul(this.rebuilds, 0x85ebca6b)) >>> 0));

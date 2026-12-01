@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
 import { GameSession } from '../core/session';
-import { newGame } from '../core/state';
+import { teamGame as newGame } from '../core/testing';
 import { handleRequest, ONLINE_GRACE_MS, type GameResponse, type SaveRow } from './handler';
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
@@ -23,8 +23,11 @@ function strongState() {
 
 describe('servidor', () => {
   it('conta nova e sincronização: navegador e servidor veem o mesmo', () => {
-    const a = handleRequest(null, { op: 'sync' }, T0, rand);
-    expect(a.logs[0].kind).toBe('create');
+    const a0 = handleRequest(null, { op: 'sync' }, T0, rand);
+    expect(a0.logs[0].kind).toBe('create');
+    expect(a0.row.state.recruited).toEqual([]); // conta nova: escolhe o 1º herói
+    const a = handleRequest(a0.row, { op: 'action', seed: a0.response.seed, t: 0, action: { type: 'chooseStarter', heroId: 'tiago' } }, T0, rand);
+    expect(a.row.state.teamIds).toEqual(['tiago']);
     const b = handleRequest(a.row, { op: 'sync' }, T0 + 45_000, rand);
     const client = clientView(b.response, T0 + 45_000);
     expect(b.row.state.gold).toBeGreaterThan(0);
@@ -74,7 +77,7 @@ describe('servidor', () => {
 
   it('ação inválida não muda nada e devolve erro', () => {
     const a = handleRequest(null, { op: 'sync' }, T0, rand);
-    const b = handleRequest(a.row, { op: 'action', action: { type: 'synth', recipeId: 'facao', catalysts: [] } }, T0 + 1000, rand);
+    const b = handleRequest(a.row, { op: 'action', action: { type: 'synth', recipeId: 'taco', catalysts: [] } }, T0 + 1000, rand);
     expect(b.response.error).toBe('Materiais insuficientes');
     expect(b.row.state.items).toHaveLength(0);
     const c = handleRequest(a.row, { op: 'action', action: { type: 'hack', gold: 1e9 } }, T0 + 1000, rand);
@@ -115,11 +118,11 @@ describe('servidor', () => {
   it('trocar equipe recria a luta igual nos dois lados', () => {
     const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
     let row: SaveRow = a.row;
-    row = handleRequest(row, { op: 'action', seed: a.response.seed, t: 3000, action: { type: 'toggleTeam', heroId: 'rui' } }, T0 + 3000, rand).row;
-    const r = handleRequest(row, { op: 'action', seed: a.response.seed, t: 6000, action: { type: 'toggleTeam', heroId: 'nina' } }, T0 + 6000, rand);
+    row = handleRequest(row, { op: 'action', seed: a.response.seed, t: 3000, action: { type: 'toggleTeam', heroId: 'tiago' } }, T0 + 3000, rand).row;
+    const r = handleRequest(row, { op: 'action', seed: a.response.seed, t: 6000, action: { type: 'toggleTeam', heroId: 'tiago' } }, T0 + 6000, rand);
     const end = handleRequest(r.row, { op: 'sync' }, T0 + 40_000, rand);
     const client = clientView(end.response, T0 + 40_000);
-    expect(client.state.teamIds).toContain('nina');
+    expect(client.state.teamIds).toContain('tiago');
     expect(client.state.gold).toBe(end.row.state.gold);
   });
 });

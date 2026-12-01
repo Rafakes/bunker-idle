@@ -220,6 +220,7 @@ export class Battle {
   }
 
   private step(dt: number) {
+    if (!this.heroes.length) return; // sem heróis (antes da escolha inicial): nada acontece
     if (this.reviveIn > 0) {
       this.reviveIn -= dt;
       if (this.reviveIn <= 0) this.reviveAll();

@@ -1,15 +1,15 @@
 import { BALANCE } from '../data/balance';
-import { HEROES, STARTING_HEROES } from '../data/heroes';
+import { HEROES } from '../data/heroes';
 import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
 import { emptyPrestige, prestigeGold, prestigeStat, type Prestige } from './prestige';
-import { baseRank, heroRank, isRecruited, levelCap, rankForLevel, RANK_STAT } from './roster';
+import { baseRank, heroRank, isRecruited, levelCap, RANK_STAT, teamSize } from './roster';
 import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
 import { addChest, emptyChests, track, type Chests, type Daily } from './progress';
 import type { ChestTier } from '../data/types';
 import { Battle, type TeamMember } from './combat';
 import { heroBonus } from './items';
-import { rollKill, tierForZone, type DropHero, type KillKind, type KillLoot } from './drops';
+import { rollKill, type DropHero, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
 
 export interface HeroProgress {
@@ -20,7 +20,7 @@ export interface HeroProgress {
 }
 
 export interface GameState {
-  version: 2;
+  version: 3;
   gold: number;
   credits: number; // só via compra — no protótipo fica sempre 0
   bunkerKeys: number;
@@ -41,8 +41,15 @@ export interface GameState {
   chests: Chests;
   /** missões do dia */
   daily: Daily | null;
-  /** heróis no bunker (os outros recrutam-se) */
+  /** heróis que o jogador tem (vêm da escolha inicial e de baús de herói) */
   recruited: string[];
+  /** fragmentos por herói (de repetidos no baú) — pedidos na promoção ★ */
+  fragments: Record<string, number>;
+  /** baús especiais por abrir */
+  heroChests: number;
+  recipeChests: number;
+  /** maior zona alcançada em todas as corridas (libera as 5 vagas) */
+  maxZone: number;
   /** níveis das construções da Base */
   camp: Record<BuildingId, number>;
   /** Evacuação: medalhas e melhor zona da corrida */
@@ -53,18 +60,17 @@ export interface GameState {
 }
 
 const SAVE_KEY = 'bunker-idle-save';
-export const TEAM_SIZE = 5;
 
 export function newGame(): GameState {
   return {
-    version: 2,
+    version: 3,
     gold: 0,
     credits: 0,
     bunkerKeys: 0,
     zone: 1,
     wave: 1,
     farmMode: false,
-    teamIds: HEROES.slice(0, TEAM_SIZE).map((h) => h.id),
+    teamIds: [],
     heroes: Object.fromEntries(HEROES.map((h) => [h.id, { level: 1, xp: 0, rank: baseRank(h) }])),
     materials: {},
     items: [],
@@ -73,7 +79,11 @@ export function newGame(): GameState {
     blueprints: [...STARTING_RECIPES],
     chests: emptyChests(),
     daily: null,
-    recruited: [...STARTING_HEROES],
+    recruited: [],
+    fragments: {},
+    heroChests: 0,
+    recipeChests: 0,
+    maxZone: 1,
     camp: emptyCamp(),
     prestige: emptyPrestige(),
     lastBunkerDay: null,
@@ -162,10 +172,15 @@ export function onKill(state: GameState, kind: KillKind, rng: Rng) {
   const loot = rollKill(team(state), state.zone, kind, rng);
   loot.gold = Math.round(loot.gold * prestigeGold(state));
   applyLoot(state, loot);
-  let blueprint: string | null = null;
-  if (kind !== 'common' && rng() < BALANCE.blueprint[kind]) {
-    blueprint = grantBlueprint(state, Math.min(4, tierForZone(state.zone) + (kind === 'boss' ? 1 : 0)) as Tier, rng);
+  // Baús especiais (receitas e herói) só de inimigos fortes
+  let recipeChest = false;
+  let heroChest = false;
+  if (kind !== 'common') {
+    if (rng() < BALANCE.recipeChest[kind]) recipeChest = true;
+    if (rng() < BALANCE.heroChest[kind]) heroChest = true;
   }
+  if (recipeChest) state.recipeChests++;
+  if (heroChest) state.heroChests++;
   // Baús: chefe dá sempre um; anômalo às vezes
   let chest: ChestTier | null = null;
   if (kind === 'boss') chest = rng() < BALANCE.chestDrop.bossFerro ? 'ferro' : 'madeira';
@@ -177,8 +192,8 @@ export function onKill(state: GameState, kind: KillKind, rng: Rng) {
   if (kind === 'anomalous') track(state, 'anomalous');
 
   const mult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
-  const leveled = grantXp(state, BALANCE.xp.perKill * state.zone * mult);
-  return { loot, leveled, blueprint, chest };
+  const leveled = grantXp(state, BALANCE.xp.perKill * (state.zone + 1) * mult);
+  return { loot, leveled, chest, recipeChest, heroChest };
 }
 
 export function onWaveCleared(state: GameState, wasBoss: boolean) {
@@ -186,6 +201,12 @@ export function onWaveCleared(state: GameState, wasBoss: boolean) {
     track(state, 'boss');
     state.zone++;
     state.prestige.runBest = Math.max(state.prestige.runBest, state.zone);
+    if (state.zone > state.maxZone) {
+      state.maxZone = state.zone;
+      const prize = BALANCE.zoneRewards[state.zone];
+      if (prize === 'heroi') state.heroChests++;
+      if (prize === 'receitas') state.recipeChests++;
+    }
     state.wave = 1;
     state.farmMode = false;
   } else if (state.farmMode && state.wave >= BALANCE.wavesPerZone - 1) {
@@ -232,7 +253,7 @@ export function toggleTeamMember(state: GameState, id: string): boolean {
     if (state.teamIds.length <= 1) return false;
     state.teamIds = state.teamIds.filter((x) => x !== id);
   } else {
-    if (state.teamIds.length >= TEAM_SIZE || !isRecruited(state, id)) return false;
+    if (state.teamIds.length >= teamSize(state) || !isRecruited(state, id)) return false;
     state.teamIds.push(id);
   }
   return true;
@@ -285,7 +306,7 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
     bunkerKey: false,
   });
   state.bunkerKeys = Math.min(BALANCE.bunkerKey.maxStored, state.bunkerKeys + Math.round(keys * factor));
-  grantXp(state, BALANCE.xp.perKill * state.zone * kills).forEach((id) => leveled.add(id));
+  grantXp(state, BALANCE.xp.perKill * (state.zone + 1) * kills).forEach((id) => leveled.add(id));
   track(state, 'kill', kills);
   track(state, 'gold', state.gold - before.gold);
 
@@ -336,9 +357,13 @@ export function load(): GameState {
   return newGame();
 }
 
-export function migrate(old: Partial<GameState>): GameState {
+/** Versão do save. Saves anteriores à 3 recomeçam do zero (ritmo novo do jogo). */
+export const SAVE_VERSION = 3;
+
+export function migrate(old: Partial<GameState> & { version?: number }): GameState {
   const base = newGame();
-  const s = { ...base, ...old, version: 2 as const };
+  if ((old.version ?? 1) < SAVE_VERSION) return base;
+  const s = { ...base, ...old, version: SAVE_VERSION as 3 };
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
   s.items = old.items ?? [];
@@ -347,16 +372,18 @@ export function migrate(old: Partial<GameState>): GameState {
   s.camp = { ...emptyCamp(), ...(old.camp ?? {}) };
   s.prestige = { ...emptyPrestige(), ...(old.prestige ?? {}) };
   s.prestige.runBest = Math.max(s.prestige.runBest, s.zone);
-  s.recruited = Array.from(new Set([...STARTING_HEROES, ...((old.recruited ?? []) as string[]).filter((id) => heroDef(id))]));
-  // ★ nunca abaixo da raridade nem do que o nível já exige (saves antigos sem ★)
+  s.fragments = { ...(old.fragments ?? {}) };
+  s.heroChests = old.heroChests ?? 0;
+  s.recipeChests = old.recipeChests ?? 0;
+  s.maxZone = Math.max(old.maxZone ?? 1, s.zone);
+  s.recruited = ((old.recruited ?? []) as string[]).filter((id, k, a) => heroDef(id) && a.indexOf(id) === k);
   for (const h of HEROES) {
     const p = (s.heroes[h.id] ??= { level: 1, xp: 0 });
-    p.rank = Math.min(9, Math.max(p.rank ?? 0, baseRank(h), rankForLevel(p.level)));
+    p.rank = Math.min(9, Math.max(p.rank ?? 0, baseRank(h)));
   }
-  s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => s.recruited.includes(id));
+  s.teamIds = (s.teamIds ?? []).filter((id) => s.recruited.includes(id)).slice(0, teamSize(s));
+  if (!s.teamIds.length && s.recruited.length) s.teamIds = s.recruited.slice(0, teamSize(s));
   s.blueprints = Array.from(new Set([...STARTING_RECIPES, ...((old.blueprints ?? []) as string[]).filter((id) => RECIPES.some((r) => r.id === id))]));
-  s.teamIds = (s.teamIds ?? base.teamIds).filter((id) => heroDef(id));
-  if (s.teamIds.length === 0) s.teamIds = base.teamIds;
   if (s.wave > BALANCE.wavesPerZone) s.wave = 1;
   return s;
 }

@@ -50,7 +50,7 @@ export function rarityChances(catalystIds: string[] = []): Record<Rarity, number
 
 /** Faixas de atributos possíveis para uma raridade (para mostrar antes de fabricar). */
 export function statRange(recipe: Recipe, rarity: Rarity) {
-  const level = itemLevel(recipe.tier);
+  const level = (recipe.level ?? itemLevel(recipe.tier));
   const mult = RARITY_MULT[rarity];
   const p = SLOT_STAT[recipe.slot];
   const range = (key: StatKey, share: number, spread: number): [number, number] => [
@@ -69,7 +69,7 @@ export function rollItem(recipe: Recipe, catalystIds: string[], pityCounter: num
     rarity = 'epico';
     nextPity = 0;
   }
-  const level = itemLevel(recipe.tier);
+  const level = (recipe.level ?? itemLevel(recipe.tier));
   const mult = RARITY_MULT[rarity];
   const roll = (key: StatKey, share: number, spread: number) =>
     Math.max(1, Math.round(level * STAT_SCALE[key] * share * mult * (1 - spread + rng() * spread * 2)));

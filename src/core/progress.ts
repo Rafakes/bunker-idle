@@ -33,6 +33,8 @@ interface ProgressState {
   chests: Chests;
   daily: Daily | null;
   gold: number;
+  heroChests?: number;
+  recipeChests?: number;
 }
 
 /** Dia do jogo (reset à meia-noite de Brasília). */
@@ -108,7 +110,8 @@ export function claimMission(s: ProgressState, id: string) {
     if (!d.missions.every((m) => m.claimed)) throw new MissionError('Complete as 3 missões primeiro');
     if (!addChest(s, 'ouro')) throw new MissionError('Depósito de baús cheio');
     d.bonusClaimed = true;
-    return { chest: 'ouro' as ChestTier, gold: 0 };
+    s.heroChests = (s.heroChests ?? 0) + 1; // bônus do dia: também um baú de herói
+    return { chest: 'ouro' as ChestTier, gold: 0, hero: true };
   }
   const m = d.missions.find((x) => x.id === id) ?? (() => { throw new MissionError('Missão não existe'); })();
   if (m.claimed) throw new MissionError('Já recolhida');
@@ -123,5 +126,5 @@ export function claimMission(s: ProgressState, id: string) {
 export function pendingCount(s: ProgressState) {
   const ready = s.daily?.missions.filter((m) => !m.claimed && m.progress >= m.target).length ?? 0;
   const bonus = s.daily && !s.daily.bonusClaimed && s.daily.missions.every((m) => m.claimed) ? 1 : 0;
-  return ready + bonus + totalChests(s.chests);
+  return ready + bonus + totalChests(s.chests) + (s.heroChests ?? 0) + (s.recipeChests ?? 0);
 }

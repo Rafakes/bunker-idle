@@ -2,7 +2,12 @@ import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
 import { recipeById } from '../data/recipes';
 import { sfx } from '../game/sfx';
-import { closeModal, fmt, itemCard, openModal } from './common';
+import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, openModal, PROF_LABEL, RARITY_LABEL } from './common';
+import { HEROES } from '../data/heroes';
+import { heroPortrait } from '../art/sprites';
+import { SLOT_LABEL } from '../core/items';
+import type { HeroChestResult } from '../core/roster';
+import type { RecipeChestResult } from '../core/chests';
 import type { ChestTier, Item } from '../data/types';
 
 export const CHEST_LABEL = { madeira: 'Baú de Madeira', ferro: 'Baú de Ferro', ouro: 'Baú de Ouro' } as const;
@@ -74,4 +79,60 @@ export function showChest(result: BunkerResult, onClose: () => void) {
     result.rewards,
     onClose,
   );
+}
+
+/** Baú especial (herói/receitas): toque para abrir → revela um único prêmio grande. */
+function revealSpecial(cls: string, label: string, title: string, prize: string, onClose: () => void) {
+  openModal(
+    `<h2>${title}</h2>
+     <button class="chest ${cls}" id="chest-btn" aria-label="Abrir baú">
+       <span class="chest-icon">${cls === 'chest-heroi' ? '🧑‍🚀' : '📜'}</span>
+       <span class="chest-label">${label}</span>
+       <small>Toque para abrir</small>
+     </button>
+     <div id="chest-rewards" hidden>
+       <div class="special-prize reveal">${prize}</div>
+       <button class="gold wide" id="chest-close">Coletar</button>
+     </div>`,
+    (box) => {
+      const btn = box.querySelector<HTMLButtonElement>('#chest-btn')!;
+      btn.addEventListener(
+        'click',
+        () => {
+          btn.classList.add('opening');
+          sfx.chest();
+          setTimeout(() => {
+            btn.classList.add('opened');
+            box.querySelector<HTMLElement>('#chest-rewards')!.hidden = false;
+          }, 700);
+        },
+        { once: true },
+      );
+      box.querySelector('#chest-close')?.addEventListener('click', () => {
+        closeModal();
+        onClose();
+      });
+    },
+  );
+}
+
+export function revealHero(r: HeroChestResult, onClose: () => void) {
+  const h = HEROES.find((x) => x.id === r.heroId)!;
+  const prize = r.isNew
+    ? `<b class="new-tag">NOVO HERÓI!</b>
+       <img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84">
+       <b>${h.name}</b><small>${RARITY_LABEL[h.rarity]} · ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} · 🔧 ${PROF_LABEL[h.profession]}</small>`
+    : `<img class="portrait big" src="${heroPortrait(h.id)}" alt="" width="80" height="84">
+       <b>${h.name} repetido</b><b class="frag-tag">🧩 +${r.fragments} fragmentos</b>
+       <small class="muted">Fragmentos são usados para promover ★ este herói.</small>`;
+  revealSpecial('chest-heroi', 'Baú de Herói', '🧑‍🚀 Baú de Herói', prize, onClose);
+}
+
+export function revealRecipe(r: RecipeChestResult, onClose: () => void) {
+  const bp = r.blueprint ? recipeById(r.blueprint) : null;
+  const prize = bp
+    ? `<b class="new-tag">PLANTA NOVA!</b><span class="bp-icon">${bp.icon}</span><b>${bp.name}</b>
+       <small>${SLOT_LABEL[bp.slot]} · Tier ${bp.tier} · 🪙${fmt(bp.gold)} para fabricar</small><small class="muted">${bp.flavor}</small>`
+    : `<b>Já conhece todas as plantas deste nível</b><small>🪙 +${fmt(r.consolation!.gold)} · ${materialById(r.consolation!.essence)?.name} +2</small>`;
+  revealSpecial('chest-receitas', 'Baú de Receitas', '📜 Baú de Receitas', prize, onClose);
 }

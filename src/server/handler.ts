@@ -14,7 +14,7 @@ import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
 import { migrate, newGame, offlineProgress, type GameState } from '../core/state';
 import { ensureDaily, todayKey } from '../core/progress';
 import { HEROES } from '../data/heroes';
-import { baseRank, rankForLevel } from '../core/roster';
+import { baseRank } from '../core/roster';
 import { BALANCE, RARITY_ORDER } from '../data/balance';
 import type { Item } from '../data/types';
 import { recipeById } from '../data/recipes';
@@ -83,12 +83,16 @@ export function sanitizeImport(raw: unknown): GameState {
   s.chests = { madeira: num(s.chests?.madeira, 5), ferro: num(s.chests?.ferro, 2), ouro: 0 };
   s.daily = null;
   s.prestige = { medals: 0, evacuations: 0, runBest: 1 }; // medalhas só se ganham no servidor
-  // ★ só o que o nível já exige; recrutas só da zona alcançada; Base no máximo nível 3
-  s.recruited = s.recruited.filter((id) => { const d = HEROES.find((h) => h.id === id); return !!d && (!d.recruit || d.recruit.zone <= s.zone); });
+  // Heróis, fragmentos e baús especiais só se ganham no servidor: entra no máximo com 3 heróis
+  s.recruited = s.recruited.slice(0, 3);
   s.teamIds = s.teamIds.filter((id) => s.recruited.includes(id));
-  if (!s.teamIds.length) s.teamIds = newGame().teamIds;
+  if (!s.teamIds.length) s.teamIds = s.recruited.slice(0, 3);
+  s.fragments = {};
+  s.heroChests = 0;
+  s.recipeChests = 0;
   for (const k of Object.keys(s.camp) as (keyof typeof s.camp)[]) s.camp[k] = num(s.camp[k], 3);
   s.zone = Math.max(1, num(s.zone, 30));
+  s.maxZone = s.zone;
   s.wave = Math.max(1, num(s.wave, BALANCE.wavesPerZone));
   s.gold = num(s.gold, 1_000_000);
   s.bunkerKeys = num(s.bunkerKeys, BALANCE.bunkerKey.maxStored);
@@ -96,7 +100,7 @@ export function sanitizeImport(raw: unknown): GameState {
   for (const id of Object.keys(s.heroes)) {
     const def = HEROES.find((h) => h.id === id);
     const level = Math.max(1, num(s.heroes[id]?.level, 80));
-    s.heroes[id] = { level, xp: num(s.heroes[id]?.xp, 1e9), rank: def ? Math.max(baseRank(def), rankForLevel(level)) : 0 };
+    s.heroes[id] = { level: Math.min(level, 20), xp: 0, rank: def ? baseRank(def) : 0 };
   }
   s.materials = Object.fromEntries(
     Object.entries(s.materials ?? {})

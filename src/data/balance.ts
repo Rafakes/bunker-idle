@@ -3,10 +3,10 @@ import type { Rarity } from './types';
 /** Todas as constantes de balanceamento num só lugar. */
 export const BALANCE = {
   wavesPerZone: 10,
-  zombieHpGrowth: 1.18, // por zona
+  zombieHpGrowth: 1.38, // por zona
   baseMaterialDropChance: 0.35, // por zumbi
   professionBonus: 0.5, // +50% de peso para a família da profissão
-  goldPerKill: 3,
+  goldPerKill: 2,
 
   // Meta: ~1 chave por semana (2h ativo + 8h offline por dia). Ver scripts/simulate-keys.ts
   bunkerKey: { common: 0.000004, boss: 0.00008, anomalous: 0.0002, maxStored: 3 },
@@ -27,24 +27,44 @@ export const BALANCE = {
   /** Baús que caem em combate: chefe dá sempre um (madeira ou ferro); anômalo às vezes. */
   chestDrop: { bossFerro: 0.3, anomalous: 0.5 },
 
-  /** Chance de cair uma planta nova (receita) — só de inimigos fortes. */
-  blueprint: { boss: 0.25, anomalous: 0.05, bunkerFerro: 0.35, bunkerOuro: 1 },
+  /** Chance de planta nova direto do Bunker (baú de ferro/ouro). */
+  blueprint: { bunkerFerro: 0.35, bunkerOuro: 1 },
+
+  /** Vagas na equipe: 3 no começo, 5 a partir da zona 10. */
+  team: { start: 3, full: 5, fullAtZone: 10 },
+
+  /** Baús de herói: chance por chefe/anômalo; raridade sai pelos pesos (épicos só mais tarde). */
+  heroChest: {
+    boss: 0.02,
+    anomalous: 0.01,
+    rarityWeights: (maxZone: number) => ({ comum: 60, raro: 30, epico: maxZone >= 8 ? 10 : 0 }),
+    dupeFragments: { comum: 5, incomum: 4, raro: 3, epico: 2, lendario: 1 } as Record<Rarity, number>,
+  },
+
+  /** Baús de receitas: dão uma planta nova (até o tier da zona, às vezes a seguinte). */
+  recipeChest: { boss: 0.2, anomalous: 0.08, nextTier: 0.15 },
+
+  /** Prêmio da 1ª vez que chega a uma zona (garante o ritmo da coleção). */
+  zoneRewards: { 2: 'receitas', 3: 'heroi', 4: 'receitas', 6: 'receitas', 7: 'heroi', 9: 'receitas', 11: 'heroi', 13: 'receitas', 15: 'heroi', 18: 'receitas', 20: 'heroi' } as Record<number, 'heroi' | 'receitas'>,
+
+  /** Promoção ★: ouro × crescimento^★ e fragmentos = por★ × ★ atual. */
+  promote: { gold: 2000, growth: 3, fragmentsPerRank: 3 },
 
   combat: {
     zombiesPerWave: 3,
-    zombieAtkGrowth: 1.12, // por zona
+    zombieAtkGrowth: 1.22, // por zona
     waveHpGrowth: 0.03, // +3% por onda dentro da zona
     elementBonus: 1.5,
     heroLevelGrowth: 0.12, // +12% hp/atk por nível
     reviveSeconds: 3,
-    boss: { hpMult: 8, atkMult: 2 },
+    boss: { hpMult: 3, atkMult: 1.4 },
     anomalousChance: 0.01,
   },
 
   xp: {
-    perKill: 2, // × zona
-    toNext: (level: number) => Math.floor(15 * level ** 1.5),
-    trainCost: (level: number) => Math.floor(25 * level ** 2.2),
+    perKill: 1, // × (zona + 1)
+    toNext: (level: number) => Math.floor(20 * level ** 2),
+    trainCost: (level: number) => Math.floor(30 * level ** 2.3),
   },
 } as const;
 

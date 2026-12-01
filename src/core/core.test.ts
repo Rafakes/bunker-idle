@@ -10,7 +10,8 @@ import { enhance, enhanceInfo } from './enhance';
 import { autoEquip, dismantle, equip, heroBonus } from './items';
 import { heroStats } from './combat';
 import type { Item } from '../data/types';
-import { grantXp, migrate, newGame, offlineProgress, onKill, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
+import { grantXp, migrate, newGame as freshGame, offlineProgress, onKill, onTeamWiped, onWaveCleared, teamWithLevels } from './state';
+import { teamGame as newGame } from './testing';
 
 function simulate(battle: Battle, seconds: number) {
   const events: BattleEvent[] = [];
@@ -132,11 +133,13 @@ describe('progressão', () => {
     expect(r.gold).toBeGreaterThan(0);
   });
 
-  it('migra save antigo (v1)', () => {
-    const s = migrate({ gold: 50, zone: 3, wave: 4 } as never);
+  it('save antigo (antes da v3) recomeça do zero; v3 é mantido', () => {
+    const old = migrate({ gold: 50, zone: 3, wave: 4, version: 2 } as never);
+    expect(old.gold).toBe(0);
+    expect(old.recruited).toEqual([]);
+    const s = migrate({ ...newGame(), gold: 50, zone: 3 });
     expect(s.gold).toBe(50);
-    expect(s.heroes.bruno.level).toBe(1);
-    expect(s.farmMode).toBe(false);
+    expect(s.teamIds).toHaveLength(5);
   });
 });
 
@@ -232,7 +235,8 @@ describe('bunker (Fase 3)', () => {
 
   it('limpar tudo dá baú de ouro com 2 itens', () => {
     const s = newGame();
-    const r = enterBunker(s, 'militar', createRng(1)); // zona 1: fácil
+    for (const id in s.heroes) s.heroes[id].level = 12;
+    const r = enterBunker(s, 'militar', createRng(1)); // zona 1 com equipe nível 12: fácil
     expect(r.roomsCleared).toBe(6);
     expect(r.rewards.chest).toBe('ouro');
     expect(r.rewards.items).toHaveLength(2);
@@ -271,20 +275,23 @@ describe('aprimorar (etapa 1)', () => {
     expect(heroBonus(s, 'bruno').atk).toBe(30);
   });
 
-  it('plantas: chefe pode dar planta nova; save antigo ganha as iniciais', () => {
-    const old = migrate({ gold: 1 } as never);
-    expect(old.blueprints).toContain('facao');
+  it('plantas: chefe dá baú de receitas; abrir dá planta nova até o tier da zona', () => {
+    const fresh = freshGame();
+    expect(fresh.blueprints).toEqual(['taco', 'jaqueta_rasgada', 'pulseira', 'lanterna']);
     const s = newGame();
-    s.zone = 6;
-    let got = 0;
+    s.zone = s.maxZone = 6;
     const rng = createRng(5);
-    for (let i = 0; i < 40; i++) if (onKill(s, 'boss', rng).blueprint) got++;
-    expect(got).toBeGreaterThan(0);
-    expect(s.blueprints.length).toBe(4 + got);
+    for (let i = 0; i < 40; i++) onKill(s, 'boss', rng);
+    expect(s.recipeChests).toBeGreaterThan(0);
+    const before = s.blueprints.length;
+    const r = openRecipeChest(s, rng);
+    expect(r.blueprint).not.toBeNull();
+    expect(s.blueprints.length).toBe(before + 1);
+    expect(recipeById(r.blueprint!)!.tier).toBeLessThanOrEqual(3);
   });
 });
 
-import { openChest } from './chests';
+import { openChest, openRecipeChest } from './chests';
 import { addChest, CHEST_CAP, claimMission, ensureDaily, pendingCount, track } from './progress';
 
 describe('baús e missões (etapa 2)', () => {
@@ -332,7 +339,7 @@ describe('baús e missões (etapa 2)', () => {
   });
 });
 
-import { levelCap, promote, recruit } from './roster';
+import { chooseStarter, levelCap, openHeroChest, promote, promoteInfo, teamSize } from './roster';
 import { build, buildCost, BUILDINGS, campAtk } from './camp';
 import { atLevelCap, trainHero } from './state';
 import { teamPower } from './combat';
@@ -354,14 +361,48 @@ describe('heróis e Base (etapa 3)', () => {
     expect(s.heroes.bruno.level).toBe(40);
   });
 
-  it('recrutar exige zona e ouro; não recrutado não entra na equipe', () => {
+  it('escolha inicial: 1 herói de 3; 3 vagas até a zona 10, depois 5', () => {
+    const s = freshGame();
+    expect(() => chooseStarter(s, 'mel')).toThrow();
+    chooseStarter(s, 'lia');
+    expect(s.teamIds).toEqual(['lia']);
+    expect(() => chooseStarter(s, 'bruno')).toThrow('Já escolheu');
+    expect(teamSize(s)).toBe(3);
+    s.maxZone = 10;
+    expect(teamSize(s)).toBe(5);
+  });
+
+  it('baú de herói: com vaga dá herói novo; repetido vira fragmentos para ★', () => {
+    const s = freshGame();
+    chooseStarter(s, 'bruno');
+    s.heroChests = 2;
+    const a = openHeroChest(s, createRng(1));
+    expect(a.isNew).toBe(true);
+    expect(s.teamIds).toContain(a.heroId);
+    // todos os heróis comuns já na coleção → o próximo comum é repetido
+    s.recruited = HEROES.map((h) => h.id);
+    s.teamIds = s.teamIds.slice(0, 3);
+    let dupe = null;
+    for (let seed = 0; seed < 20 && !dupe; seed++) {
+      s.heroChests = 1;
+      const r = openHeroChest(s, createRng(seed));
+      if (!r.isNew) dupe = r;
+    }
+    expect(dupe!.fragments).toBeGreaterThan(0);
+    expect(s.fragments[dupe!.heroId]).toBe(dupe!.fragments);
+  });
+
+  it('promoção ★1→★2 pede fragmentos', () => {
     const s = newGame();
+    s.heroes.bruno.rank = 1;
+    s.heroes.bruno.level = 40;
     s.gold = 1e7;
-    expect(() => recruit(s, 'dita')).toThrow('zona 5');
-    s.zone = 5;
-    recruit(s, 'dita');
-    expect(s.recruited).toContain('dita');
-    expect(s.gold).toBe(1e7 - 20_000);
+    s.materials = { metal_t1: 999, essencia_t1: 999, metal_t2: 999, essencia_t2: 999 };
+    expect(promoteInfo(s, 'bruno').fragsOk).toBe(false);
+    expect(() => promote(s, 'bruno')).toThrow('fragmentos');
+    s.fragments.bruno = 3;
+    expect(promote(s, 'bruno')).toBe(2);
+    expect(s.fragments.bruno).toBe(0);
   });
 
   it('construir sobe o nível, gasta ouro e materiais e dá bônus', () => {
@@ -376,15 +417,7 @@ describe('heróis e Base (etapa 3)', () => {
     expect(() => build(s, 'arsenal')).toThrow();
   });
 
-  it('save antigo: ★ acompanha o nível (ninguém perde nada)', () => {
-    const old = newGame() as Partial<ReturnType<typeof newGame>>;
-    old.heroes = { bruno: { level: 93, xp: 0 } };
-    delete old.recruited;
-    const s = migrate(old);
-    expect(levelCap(s.heroes.bruno.rank!)).toBeGreaterThanOrEqual(93);
-    expect(s.recruited).toContain('nina');
-    expect(s.recruited).not.toContain('mel');
-  });
+
 });
 
 import { evacuate, medalsFor, prestigeGold } from './prestige';

@@ -16,6 +16,7 @@ import { supabase } from './net/api';
 import { recipeById } from './data/recipes';
 import { pendingCount, totalChests } from './core/progress';
 import { showDaily } from './ui/daily';
+import { showStarter } from './ui/starter';
 import { isMuted, setMuted, sfx, unlockAudio } from './game/sfx';
 
 const ctrl = new GameController();
@@ -42,23 +43,61 @@ function checkNewBlueprints() {
 
 /** Baús guardados: quando aumentam a lutar, avisa. */
 let knownChests = -1;
+let knownHero = -1;
+let knownRecipe = -1;
+function popDaily() {
+  const b = $('daily-btn');
+  b.classList.remove('pop');
+  void b.offsetWidth;
+  b.classList.add('pop');
+}
 function checkNewChests() {
-  const c = ctrl.state.chests;
-  const n = totalChests(c);
-  if (knownChests >= 0 && n > knownChests) {
+  const st = ctrl.state;
+  const n = totalChests(st.chests);
+  if (knownHero >= 0 && st.heroChests > knownHero) {
+    toast('🧑‍🚀 Baú de Herói! Abra no botão 🎁');
+    sfx.chest();
+    popDaily();
+  } else if (knownRecipe >= 0 && st.recipeChests > knownRecipe) {
+    toast('📜 Baú de Receitas! Abra no botão 🎁');
+    sfx.drop();
+    popDaily();
+  } else if (knownChests >= 0 && n > knownChests) {
     toast(`🎁 Caiu um baú! Abra no botão 🎁`);
     sfx.drop();
-    const b = $('daily-btn');
-    b.classList.remove('pop');
-    void b.offsetWidth;
-    b.classList.add('pop');
+    popDaily();
   }
   knownChests = n;
+  knownHero = st.heroChests;
+  knownRecipe = st.recipeChests;
+}
+
+/** Conta nova: escolher o primeiro herói. */
+let starterOpen = false;
+function checkStarter() {
+  if (ctrl.state.recruited.length) return;
+  // se outro modal tapou a escolha, reabre
+  const row = document.querySelector('.starter-row');
+  if (starterOpen && (!row || (row.closest('.modal') as HTMLElement | null)?.hidden)) starterOpen = false;
+  if (starterOpen) return;
+  if (ctrl.mode !== 'online' && ctrl.mode !== 'local') return;
+  starterOpen = true;
+  showStarter(async (heroId) => {
+    const r = await act({ type: 'chooseStarter', heroId });
+    starterOpen = false;
+    if (r) {
+      sfx.level();
+      rerender();
+    }
+    return !!r;
+  });
 }
 
 async function act(action: Action) {
   const out = await ctrl.act(action);
   knownChests = totalChests(ctrl.state.chests);
+  knownHero = ctrl.state.heroChests;
+  knownRecipe = ctrl.state.recipeChests;
   knownBlueprints = ctrl.state.blueprints.length; // plantas vindas de ações (ex.: Bunker) aparecem no baú
   if (!out.ok) {
     toast(out.error);
@@ -90,6 +129,7 @@ function finishBunker() {
 
 function refreshHud() {
   const state = ctrl.state;
+  checkStarter();
   $('skip-btn').hidden = !bunker || bunker.done;
   if (bunker) {
     const t = bunkerType(bunker.result.typeId);
@@ -235,6 +275,8 @@ ctrl.onResync = () => {
   dirty = true;
   if (knownBlueprints < 0) knownBlueprints = ctrl.state.blueprints.length;
   knownChests = totalChests(ctrl.state.chests);
+  knownHero = ctrl.state.heroChests;
+  knownRecipe = ctrl.state.recipeChests;
 };
 ctrl.onOffline = (summary) => {
   openModal(offlineSummaryHtml(summary), (box) => {

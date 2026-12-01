@@ -113,6 +113,7 @@ export function simulateBunker(state: GameState, typeId: BunkerTypeId, seed: num
 
 /** Gasta a entrada (grátis do dia primeiro, senão uma Chave), calcula e entrega os prêmios. */
 export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, now = Date.now()): BunkerResult {
+  if (!state.teamIds.length) throw new Error('Escolha um herói primeiro');
   const type = bunkerType(typeId);
   if (!isUnlocked(state, type)) throw new Error(`Desbloqueia na zona ${type.unlockZone}`);
   if (!canEnterBunker(state, now)) throw new Error('Sem entradas no Bunker hoje');

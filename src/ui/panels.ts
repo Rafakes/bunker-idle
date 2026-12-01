@@ -7,8 +7,8 @@ import { BUNKER_TYPES, BUNKER_ZONE_OFFSET, isUnlocked, TOTAL_ROOMS, type BunkerT
 import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
 import { equippedBy, findItem, heroBonus, itemScore, SLOT_ICON, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
-import { atLevelCap, heroDef, heroMult, todayKey, trainCost, TEAM_SIZE, type GameState } from '../core/state';
-import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo } from '../core/roster';
+import { atLevelCap, heroDef, heroMult, todayKey, trainCost, type GameState } from '../core/state';
+import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
 import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
 import { sfx } from '../game/sfx';
@@ -39,10 +39,11 @@ export function renderPanel(el: HTMLElement, tab: Tab, ctx: PanelCtx) {
 function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
   const sorted = HEROES.filter((h) => isRecruited(state, h.id)).sort((a, b) => Number(state.teamIds.includes(b.id)) - Number(state.teamIds.includes(a.id)));
-  const locked = HEROES.filter((h) => h.recruit && !isRecruited(state, h.id));
+  const locked = HEROES.filter((h) => !isRecruited(state, h.id));
+  const slots = teamSize(state);
   el.innerHTML = `
     <div class="panel-head">
-      <p class="muted">Equipe: ${state.teamIds.length}/${TEAM_SIZE}</p>
+      <p class="muted">Equipe: ${state.teamIds.length}/${slots}${slots < BALANCE.team.full ? ` <small>· 5 vagas na zona ${BALANCE.team.fullAtZone}</small>` : ''}</p>
       <button id="auto-equip" class="gold" ${state.items.length ? '' : 'disabled'}>✨ Melhores itens</button>
     </div>
     <div class="cards">${sorted
@@ -64,7 +65,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
           <div class="hero-head">
             <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
             <div><b>${h.name} <small>Nv. ${p.level}/${cap}</small></b>
-            <small class="stars">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span></small>
+            <small class="stars">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span>${state.fragments[h.id] ? ` <i class="frags">🧩${state.fragments[h.id]}</i>` : ''}</small>
             <small>${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${h.element}</small></div>
           </div>
           <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
@@ -80,23 +81,11 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
         </div>`;
       })
       .join('')}</div>
-    ${locked.length ? `<h3>🧑‍🤝‍🧑 Sobreviventes para recrutar</h3><div class="cards">${locked.map((h) => {
-      const r = h.recruit!;
-      const open = state.zone >= r.zone;
-      return `<div class="card r-${h.rarity} ${open ? '' : 'locked'}">
-        <div class="hero-head">
-          <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="40" height="42">
-          <div><b>${h.name}</b><small>${RARITY_LABEL[h.rarity]} · ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]}</small></div>
-        </div>
-        <span>🔧 ${PROF_LABEL[h.profession]} · ✨ ${h.skill}</span>
-        <span>⚔️ ${h.baseAtk} · ❤️ ${h.baseHp} <small class="muted">(nível 1)</small></span>
-        <button data-recruit="${h.id}" class="${open ? 'gold' : ''}" ${open && state.gold >= r.gold ? '' : 'disabled'}>${open ? `Recrutar 🪙${fmt(r.gold)}` : `🔒 Zona ${r.zone}`}</button>
-      </div>`;
-    }).join('')}</div>` : ''}`;
+    <h3>📖 Coleção ${HEROES.length - locked.length}/${HEROES.length}</h3>
+    <p class="muted small">Novos heróis saem de 🧑‍🚀 baús de herói (chefes, prêmios de zona e o bônus das missões). Repetidos viram 🧩 fragmentos para promover ★.</p>
+    <div class="collection">${locked.map((h) => `<div class="locked-hero r-${h.rarity}" title="${h.name}">
+      <img class="portrait silhouette" src="${heroPortrait(h.id)}" alt="" width="40" height="42"><small>${RARITY_LABEL[h.rarity]}</small></div>`).join('')}</div>`;
 
-  el.querySelectorAll<HTMLButtonElement>('[data-recruit]').forEach((b) =>
-    b.addEventListener('click', () => void act({ type: 'recruit', heroId: b.dataset.recruit! })),
-  );
   el.querySelectorAll<HTMLButtonElement>('[data-promote]').forEach((b) =>
     b.addEventListener('click', () => openPromote(ctx, b.dataset.promote!)),
   );
@@ -127,7 +116,7 @@ function openPromote(ctx: PanelCtx, heroId: string) {
       return `<li class="${have < n ? 'missing' : ''}"><span>${materialById(m)?.name} <small>T${materialById(m)?.tier}</small></span><b>${fmt(have)}/${fmt(n)}</b></li>`;
     })
     .join('');
-  const ok = i.goldOk && !i.missing.length;
+  const ok = i.goldOk && i.fragsOk && !i.missing.length;
   openModal(
     `<h2>★ Promover ${i.def.name}</h2>
      <p class="stars big">${'★'.repeat(i.rank)}<b>★</b></p>
@@ -138,9 +127,10 @@ function openPromote(ctx: PanelCtx, heroId: string) {
      <h3>Custo</h3>
      <ul class="list">
        <li class="${i.goldOk ? '' : 'missing'}"><span>🪙 Ouro</span><b>${fmt(i.cost.gold)}</b></li>
+       ${i.cost.fragments ? `<li class="${i.fragsOk ? '' : 'missing'}"><span>🧩 Fragmentos de ${i.def.name}</span><b>${i.frags}/${i.cost.fragments}</b></li>` : ''}
        ${rows}
      </ul>
-     <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : 'Falta material ou ouro'}</button>`,
+     <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : !i.fragsOk ? 'Faltam fragmentos 🧩' : 'Falta material ou ouro'}</button>`,
     (box) => {
       box.querySelector('#promo-go')?.addEventListener('click', async () => {
         const r = await ctx.act({ type: 'promote', heroId });
@@ -328,7 +318,7 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
       .join('');
     const sr0 = statRange(recipe, 'comum');
     detail = `<div class="recipe-detail">
-      <div class="rd-head"><span class="rd-icon">${recipe.icon}</span><div><b>${recipe.name}</b><small>${SLOT_LABEL[recipe.slot]} · Nv. ${recipe.tier * 10} · <span class="stars">${TIER_STARS(recipe.tier)}</span></small><small class="muted">${recipe.flavor}</small></div></div>
+      <div class="rd-head"><span class="rd-icon">${recipe.icon}</span><div><b>${recipe.name}</b><small>${SLOT_LABEL[recipe.slot]} · Nv. ${recipe.level ?? recipe.tier * 10} · ${recipe.basic ? 'Básico' : `<span class="stars">${TIER_STARS(recipe.tier)}</span>`}</small><small class="muted">${recipe.flavor}</small></div></div>
       <div class="costs">${costChips(state, recipe)}<span class="cost ${state.gold >= recipe.gold ? 'ok' : 'bad'}">🪙 <b>${fmt(recipe.gold)}</b></span></div>
       <table class="ranges"><tr><th>Raridade</th><th>Chance</th><th>${STAT_LABEL[sr0.primary]}</th><th>${STAT_LABEL[sr0.secondary]}</th></tr>${ranges}</table>
       <div class="catalysts">
@@ -359,7 +349,7 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
         const ok = checkCraft(state, r).ok;
         return `<button class="recipe ${r.id === selectedRecipe ? 'active' : ''} ${ok ? 'can' : ''}" data-recipe="${r.id}">
           <span class="r-icon">${r.icon}</span>
-          <div><b>${r.name}</b><small>${SLOT_LABEL[r.slot]} · <span class="stars">${TIER_STARS(r.tier)}</span> · 🪙${fmt(r.gold)}</small></div>
+          <div><b>${r.name}</b><small>${SLOT_LABEL[r.slot]} · ${r.basic ? 'Básico' : `<span class="stars">${TIER_STARS(r.tier)}</span>`} · 🪙${fmt(r.gold)}</small></div>
           ${ok ? '<span class="r-ready">✓</span>' : ''}
         </button>`;
       })
