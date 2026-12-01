@@ -16,33 +16,37 @@
   </head>
   <body>
     <div id="app">
-      <header class="topbar">
-        <h1>BUNKER IDLE</h1>
-        <button id="install-btn" hidden>📲 Instalar</button>
+      <header class="hud">
         <div class="currencies">
-          <span id="gold">🪙 0</span>
-          <span id="credits">💠 0</span>
-          <span id="keys">🗝️ 0</span>
-          <button id="sound-btn" aria-label="Som">🔊</button>
-          <button id="net-btn" aria-label="Conta e ligação">⏳</button>
+          <span class="pill" id="gold"></span>
+          <span class="pill" id="credits"></span>
+          <span class="pill" id="keys"></span>
+        </div>
+        <div class="hud-btns">
+          <button id="install-btn" hidden>📲</button>
+          <button id="sound-btn" class="icon-btn" aria-label="Som"></button>
+          <button id="net-btn" class="icon-btn" aria-label="Conta e ligação"><i class="net-dot"></i></button>
         </div>
       </header>
       <section class="battle">
-        <div class="battle-bar"><span id="zone-label">Zona 1</span><button id="daily-btn" aria-label="Missões e baús">🎁<i id="daily-badge" hidden>0</i></button><span id="power">⚡ 0</span></div>
         <div id="game"></div>
-        <button id="boss-btn" hidden>⚔️ Desafiar chefe</button>
+        <div class="battle-top">
+          <div class="zone-box"><b id="zone-label">Zona 1</b><div id="wave-pips" class="pips"></div></div>
+          <span id="power" class="power"></span>
+        </div>
+        <span id="theme-label" class="theme-label"></span>
+        <button id="boss-btn" hidden></button>
         <button id="skip-btn" hidden>⏩ Pular</button>
       </section>
       <button id="goal-bar" hidden></button>
-      <nav class="tabs">
-        <button data-tab="team" class="active">Heróis</button>
-        <button data-tab="items">Itens</button>
-        <button data-tab="materials">Materiais</button>
-        <button data-tab="synth">Síntese</button>
-        <button data-tab="bunker">Bunker</button>
-        <button data-tab="camp">Base</button>
-      </nav>
       <main id="panel"></main>
+      <nav class="tabs">
+        <button data-tab="team" class="active"><span class="t-ico" data-ico="helmet"></span><span>Heróis</span><i class="t-badge" hidden></i></button>
+        <button data-tab="forge"><span class="t-ico" data-ico="anvil"></span><span>Forja</span><i class="t-badge" hidden></i></button>
+        <button data-tab="chests"><span class="t-ico" data-ico="chest"></span><span>Baús</span><i class="t-badge" hidden></i></button>
+        <button data-tab="bunker"><span class="t-ico" data-ico="bunker"></span><span>Bunker</span><i class="t-badge" hidden></i></button>
+        <button data-tab="camp"><span class="t-ico" data-ico="house"></span><span>Base</span><i class="t-badge" hidden></i></button>
+      </nav>
     </div>
     <div id="modal" hidden><div class="modal-box"></div></div>
     <div id="toast" hidden role="status"></div>

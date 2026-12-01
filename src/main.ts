@@ -1,7 +1,7 @@
 import { currentGoal, rewardText } from './core/goals';
 import { checkCraft } from './core/synthesis';
 import { RECIPES } from './data/recipes';
-import { atLevelCap } from './core/state';
+import { atLevelCap, todayKey } from './core/state';
 import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
@@ -15,11 +15,14 @@ import { showChest } from './ui/chest';
 import { setupPwa } from './ui/pwa';
 import { showAccount, toast } from './ui/account';
 import { openModal, closeModal } from './ui/common';
-import { offlineSummaryHtml, renderPanel, type Tab } from './ui/panels';
+import { offlineSummaryHtml, renderPanel, setForgeSub, type Tab } from './ui/panels';
+import { icon } from './art/icons';
+import { themeForZone } from './art/backgrounds';
+import '@fontsource/pixelify-sans/500.css';
+import '@fontsource/pixelify-sans/700.css';
 import { supabase } from './net/api';
 import { recipeById } from './data/recipes';
 import { pendingCount, totalChests } from './core/progress';
-import { showDaily } from './ui/daily';
 import { showStarter } from './ui/starter';
 import { isMuted, setMuted, sfx, unlockAudio } from './game/sfx';
 
@@ -50,7 +53,7 @@ let knownChests = -1;
 let knownHero = -1;
 let knownRecipe = -1;
 function popDaily() {
-  const b = $('daily-btn');
+  const b = document.querySelector<HTMLElement>('.tabs [data-tab="chests"]')!;
   b.classList.remove('pop');
   void b.offsetWidth;
   b.classList.add('pop');
@@ -59,15 +62,15 @@ function checkNewChests() {
   const st = ctrl.state;
   const n = totalChests(st.chests);
   if (knownHero >= 0 && st.heroChests > knownHero) {
-    toast('🧑‍🚀 Baú de Herói! Abra no botão 🎁');
+    toast('🧑‍🚀 Baú de Herói! Abra na aba Baús');
     sfx.chest();
     popDaily();
   } else if (knownRecipe >= 0 && st.recipeChests > knownRecipe) {
-    toast('📜 Baú de Receitas! Abra no botão 🎁');
+    toast('📜 Baú de Receitas! Abra na aba Baús');
     sfx.drop();
     popDaily();
   } else if (knownChests >= 0 && n > knownChests) {
-    toast(`🎁 Caiu um baú! Abra no botão 🎁`);
+    toast('🎁 Caiu um baú! Abra na aba Baús');
     sfx.drop();
     popDaily();
   }
@@ -131,32 +134,49 @@ function refreshHud() {
   const state = ctrl.state;
   checkStarter();
   $('skip-btn').hidden = !bunker || bunker.done;
+  // Durante o Bunker, o ouro do baú só aparece quando você o abre.
+  const pendingGold = bunker && !bunker.done ? bunker.result.rewards.gold : 0;
+  $('gold').innerHTML = `${icon('coin', 18)}<b>${fmtShort(state.gold - pendingGold)}</b>`;
+  $('credits').innerHTML = `${icon('gem', 18)}<b>${state.credits}</b>`;
+  $('keys').innerHTML = `${icon('key', 18)}<b>${state.bunkerKeys}</b>`;
+  $('power').innerHTML = `${icon('bolt', 16)}<b>${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}</b>`;
+  const net = $('net-btn');
+  net.dataset.state = ctrl.mode === 'online' ? (ctrl.connectionLost ? 'lost' : 'on') : ctrl.mode === 'local' ? 'local' : 'wait';
+  net.title = ctrl.mode === 'online' ? 'Online' : ctrl.mode === 'local' ? 'Offline (só neste aparelho)' : 'A ligar…';
+  paintTabDots();
   if (bunker) {
     const t = bunkerType(bunker.result.typeId);
     const room = Math.min(bunker.battle.room, TOTAL_ROOMS);
-    $('zone-label').textContent = `${t.icon} ${t.name} · ${room === TOTAL_ROOMS ? 'CHEFE' : `Sala ${room}/${TOTAL_ROOMS - 1}`}`;
+    $('zone-label').textContent = `${t.icon} ${t.name}`;
+    $('theme-label').textContent = room === TOTAL_ROOMS ? 'CHEFE!' : `Sala ${room}/${TOTAL_ROOMS - 1}`;
+    paintPips(room, TOTAL_ROOMS);
     $('boss-btn').hidden = true;
+    $('goal-bar').hidden = true;
+    return;
   }
-  // Durante o Bunker, o ouro do baú só aparece quando você o abre.
-  const pendingGold = bunker && !bunker.done ? bunker.result.rewards.gold : 0;
-  $('gold').textContent = `🪙 ${(state.gold - pendingGold).toLocaleString('pt-BR')}`;
-  $('credits').textContent = `💠 ${state.credits}`;
-  $('keys').textContent = `🗝️ ${state.bunkerKeys}`;
-  const pending = pendingCount(state);
-  const badge = $('daily-badge');
-  badge.hidden = pending === 0;
-  badge.textContent = String(pending);
-  $('power').textContent = `⚡ ${teamPower(teamWithLevels(state)).toLocaleString('pt-BR')}`;
-  const net = $('net-btn');
-  net.textContent = ctrl.mode === 'online' ? (ctrl.connectionLost ? '🟠' : '🟢') : ctrl.mode === 'local' ? '🟡' : '⏳';
-  net.title = ctrl.mode === 'online' ? 'Online' : ctrl.mode === 'local' ? 'Offline (só neste aparelho)' : 'A ligar…';
-  if (bunker) return;
-  const waveLabel = state.wave === BALANCE.wavesPerZone ? 'CHEFE' : `Onda ${state.wave}/${BALANCE.wavesPerZone - 1}`;
-  $('zone-label').textContent = `Zona ${state.zone} · ${waveLabel}${state.farmMode ? ' · farmando' : ''}`;
+  $('zone-label').textContent = `Zona ${state.zone}`;
+  $('theme-label').textContent = state.farmMode ? 'Treinando antes do chefe' : themeForZone(state.zone).name;
+  paintPips(state.wave, BALANCE.wavesPerZone);
   $('boss-btn').hidden = !state.farmMode;
   paintGoal();
-  paintTabDots();
 }
+
+const fmtShort = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}k` : Math.floor(n).toLocaleString('pt-BR'));
+
+/** Ondas da zona: bolinhas + caveira do chefe no fim. */
+let pipsSig = '';
+function paintPips(current: number, total: number) {
+  const sig = `${current}/${total}`;
+  if (sig === pipsSig) return;
+  pipsSig = sig;
+  $('wave-pips').innerHTML = Array.from({ length: total }, (_, i) => {
+    const n = i + 1;
+    const cls = n < current ? 'done' : n === current ? 'now' : '';
+    return n === total ? `<i class="boss ${cls}">${icon('skull', 14)}</i>` : `<i class="${cls}"></i>`;
+  }).join('');
+}
+
+const GOAL_TAB: Record<string, Tab> = { team: 'team', synth: 'forge', bunker: 'bunker', daily: 'chests' };
 
 /** Barra do objetivo atual: diz o que fazer agora e onde tocar. */
 function paintGoal() {
@@ -172,20 +192,27 @@ function paintGoal() {
   bar.hidden = false;
   bar.classList.toggle('ready', done);
   bar.innerHTML = done
-    ? `<b>✅ ${g.text}</b><span class="goal-claim">Recolher ${rewardText(g.reward)}</span>`
-    : `<b>🎯 ${g.text}</b><small>${g.hint}</small><span class="goal-reward">${rewardText(g.reward)}</span>`;
-  if (!done && g.tab && g.tab !== 'daily' && g.tab !== tab) document.querySelector(`.tabs [data-tab="${g.tab}"]`)?.classList.add('nudge');
-  if (!done && g.tab === 'daily') $('daily-btn').classList.add('nudge');
-  else $('daily-btn').classList.remove('nudge');
+    ? `<span class="g-ico">${icon('star', 26)}</span><b>${g.text}</b><span class="goal-claim">Pegar</span><small>${rewardText(g.reward)}</small>`
+    : `<span class="g-ico">${icon('target', 26)}</span><b>${g.text}</b><span class="goal-reward">${rewardText(g.reward)}</span><small>${g.hint}</small>`;
+  const t = g.tab ? GOAL_TAB[g.tab] : undefined;
+  if (!done && t && t !== tab) document.querySelector(`.tabs [data-tab="${t}"]`)?.classList.add('nudge');
 }
 
-/** Pontinho nas abas quando há algo útil para fazer lá. */
+/** Contadores nas abas quando há algo útil para fazer lá. */
 function paintTabDots() {
   const s = ctrl.state;
-  const canTrain = s.recruited.some((id) => !atLevelCap(s, id) && s.gold >= BALANCE.xp.trainCost(s.heroes[id]?.level ?? 1));
-  const canCraft = RECIPES.some((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok);
-  document.querySelector('.tabs [data-tab="team"]')?.classList.toggle('dot', canTrain);
-  document.querySelector('.tabs [data-tab="synth"]')?.classList.toggle('dot', canCraft);
+  const train = s.recruited.filter((id) => !atLevelCap(s, id) && s.gold >= BALANCE.xp.trainCost(s.heroes[id]?.level ?? 1)).length;
+  const craft = RECIPES.filter((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok).length;
+  const badge = (t: Tab, n: number) => {
+    const el = document.querySelector<HTMLElement>(`.tabs [data-tab="${t}"] .t-badge`);
+    if (!el) return;
+    el.hidden = n <= 0;
+    el.textContent = n > 9 ? '9+' : String(n);
+  };
+  badge('team', train);
+  badge('forge', craft);
+  badge('chests', pendingCount(s));
+  badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) ? 1 : 0);
 }
 
 function rerender() {
@@ -219,7 +246,8 @@ function panelSignature(): string {
       Object.entries(s.heroes).map(([id, h]) => [id, h.level, Math.floor((h.xp / BALANCE.xp.toNext(h.level)) * 10), s.gold >= BALANCE.xp.trainCost(h.level)]),
     ]);
   }
-  if (tab === 'materials') return JSON.stringify([s.materials, Math.floor(Math.log10(s.gold + 1) * 4)]);
+  if (tab === 'forge') return JSON.stringify([Object.keys(s.materials).length, s.items.length, RECIPES.filter((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok).length]);
+  if (tab === 'chests') return JSON.stringify([s.chests, s.heroChests, s.recipeChests, s.daily?.missions.map((m) => [m.progress >= m.target, m.claimed])]);
   return '';
 }
 
@@ -238,7 +266,9 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('active'));
     b.classList.add('active');
     tab = b.dataset.tab as Tab;
+    sfx.click();
     rerender();
+    $('panel').scrollTop = 0;
   }),
 );
 
@@ -253,24 +283,27 @@ $('goal-bar').addEventListener('click', async () => {
     }
     return;
   }
-  if (g.tab === 'daily') showDaily({ state: () => ctrl.state, act, onChange: rerender });
-  else if (g.tab) (document.querySelector(`.tabs [data-tab="${g.tab}"]`) as HTMLButtonElement | null)?.click();
+  if (g.tab === 'synth') setForgeSub('synth');
+  const t = g.tab ? GOAL_TAB[g.tab] : undefined;
+  if (t) (document.querySelector(`.tabs [data-tab="${t}"]`) as HTMLButtonElement | null)?.click();
 });
 $('skip-btn').addEventListener('click', finishBunker);
+$('boss-btn').innerHTML = `${icon('skull', 18)} Desafiar chefe`;
 $('boss-btn').addEventListener('click', () => void act({ type: 'challengeBoss' }));
+document.querySelectorAll<HTMLElement>('.t-ico').forEach((el) => {
+  const name = el.dataset.ico!;
+  el.innerHTML = name === 'chest' ? icon('chest', 26, ['#f5b82e', '#c47f12']) : icon(name, 26);
+});
 $('net-btn').addEventListener('click', () => void showAccount(ctrl));
 unlockAudio();
 const soundBtn = $('sound-btn');
-const paintSound = () => (soundBtn.textContent = isMuted() ? '🔇' : '🔊');
+const paintSound = () => (soundBtn.innerHTML = icon(isMuted() ? 'mute' : 'sound', 20));
 paintSound();
 soundBtn.addEventListener('click', () => {
   setMuted(!isMuted());
   paintSound();
   sfx.click();
 });
-$('daily-btn').addEventListener('click', () =>
-  showDaily({ state: () => ctrl.state, act, onChange: rerender }),
-);
 
 // ───────── Cena ─────────
 

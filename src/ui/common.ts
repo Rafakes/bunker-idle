@@ -1,6 +1,7 @@
 import type { Item, Rarity, StatKey } from '../data/types';
 import { itemScore, itemStats, SLOT_ICON, SLOT_LABEL, STAT_LABEL } from '../core/items';
 import { recipeById } from '../data/recipes';
+import { RARITY_TINT, slotIcon } from '../art/icons';
 
 export const PROF_LABEL: Record<string, string> = {
   mecanico: 'Mecânico', costureiro: 'Costureiro', farmaceutico: 'Farmacêutico',
@@ -32,9 +33,10 @@ export const itemName = (item: Item) => `${item.name ?? SLOT_LABEL[item.slot]}${
 /** Cartão de item reutilizável. `actions` é HTML extra (botões). */
 export function itemCard(item: Item, extra = '', actions = '') {
   return `<div class="card item r-${item.rarity}">
-    <b><span class="item-icon">${itemIcon(item)}</span> ${itemName(item)}</b>
-    <small><span class="t-${item.rarity}">${RARITY_LABEL[item.rarity]}</span> · ${SLOT_LABEL[item.slot]} · Nv. ${item.level} · ⭐ ${fmt(itemScore(item))}</small>
-    ${statLines(itemStats(item))}
+    <div class="item-head"><span class="item-px r-${item.rarity}">${slotIcon(item.slot, RARITY_TINT[item.rarity], 32)}${item.plus ? `<i>+${item.plus}</i>` : ''}</span>
+      <div><b>${itemName(item)}</b>
+      <small><span class="t-${item.rarity}">${RARITY_LABEL[item.rarity]}</span> · Nv ${item.level} · ⭐ ${fmt(itemScore(item))}</small></div></div>
+    <div class="item-stats">${statLines(itemStats(item))}</div>
     ${extra}
     ${actions ? `<div class="row2">${actions}</div>` : ''}
   </div>`;

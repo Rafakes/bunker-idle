@@ -11,6 +11,7 @@
     "build:server": "esbuild src/server/handler.ts --bundle --format=esm --platform=neutral --target=es2022 --minify --charset=utf8 --legal-comments=none --outfile=supabase/functions/game/logic.js --line-limit=1000"
   },
   "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.0",
     "@supabase/supabase-js": "^2.120.0",
     "phaser": "^4.2.1"
   },

@@ -1,4 +1,5 @@
 /** Conta nova: baú inicial grátis com 1 herói aleatório. */
+import { chestIcon } from '../art/icons';
 import type { HeroChestResult } from '../core/roster';
 import { sfx } from '../game/sfx';
 import { heroPrize } from './chest';
@@ -9,7 +10,7 @@ export function showStarter(open: () => Promise<HeroChestResult | null>) {
     `<h2>🧟 O bunker precisa de você</h2>
      <p>Um sobrevivente deixou este baú na porta. Abra para conhecer o seu primeiro herói — os outros vêm de <b>baús de herói</b> pelo caminho.</p>
      <button class="chest chest-heroi chest-starter" id="starter-btn" aria-label="Abrir baú inicial">
-       <span class="chest-icon">🧑‍🚀</span>
+       <span class="chest-icon">${chestIcon('heroi', 80)}</span>
        <span class="chest-label">Baú do Sobrevivente</span>
        <small>Toque para abrir</small>
      </button>

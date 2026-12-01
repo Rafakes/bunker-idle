@@ -1,3 +1,4 @@
+import { chestIcon, icon, materialIcon, slotIcon, TIER_TINT } from '../art/icons';
 import { bunkerType, TOTAL_ROOMS, type BunkerResult } from '../core/bunker';
 import { materialById } from '../data/materials';
 import { recipeById } from '../data/recipes';
@@ -23,20 +24,21 @@ export interface RevealRewards {
 /** Modal genérico do baú: toque para abrir → treme → prêmios aparecem um a um. */
 export function revealChest(title: string, subtitle: string, r: RevealRewards, onClose: () => void) {
   const rewards = [
-    `<li class="reveal"><span>🪙 Ouro</span><b>+${fmt(r.gold)}</b></li>`,
-    ...Object.entries(r.materials).map(
-      ([id, n]) => `<li class="reveal"><span>${materialById(id)?.name} <small>T${materialById(id)?.tier}</small></span><b>+${n}</b></li>`,
-    ),
+    `<li class="reveal"><span>${icon('coin', 18)} Ouro</span><b>+${fmt(r.gold)}</b></li>`,
+    ...Object.entries(r.materials).map(([id, n]) => {
+      const m = materialById(id);
+      return `<li class="reveal"><span>${m ? materialIcon(m.family, m.tier, 18) : ''} ${m?.name} <small>T${m?.tier}</small></span><b>+${n}</b></li>`;
+    }),
   ];
   const items = r.items.map((it) => `<div class="reveal">${itemCard(it)}</div>`);
   const bp = r.blueprint ? recipeById(r.blueprint) : null;
-  if (bp) rewards.unshift(`<li class="reveal blueprint"><span>📜 Planta nova!</span><b>${bp.icon} ${bp.name}</b></li>`);
+  if (bp) rewards.unshift(`<li class="reveal blueprint"><span>${icon('scroll', 18)} Receita nova!</span><b>${slotIcon(bp.slot, TIER_TINT[bp.tier], 18)} ${bp.name}</b></li>`);
 
   openModal(
     `<h2>${title}</h2>
      ${subtitle ? `<p class="muted">${subtitle}</p>` : ''}
      <button class="chest chest-${r.chest}" id="chest-btn" aria-label="Abrir baú">
-       <span class="chest-icon">🧰</span>
+       <span class="chest-icon">${chestIcon(r.chest, 80)}</span>
        <span class="chest-label">${CHEST_LABEL[r.chest]}</span>
        <small>Toque para abrir</small>
      </button>
@@ -86,7 +88,7 @@ function revealSpecial(cls: string, label: string, title: string, prize: string,
   openModal(
     `<h2>${title}</h2>
      <button class="chest ${cls}" id="chest-btn" aria-label="Abrir baú">
-       <span class="chest-icon">${cls === 'chest-heroi' ? '🧑‍🚀' : '📜'}</span>
+       <span class="chest-icon">${chestIcon(cls === 'chest-heroi' ? 'heroi' : 'receitas', 80)}</span>
        <span class="chest-label">${label}</span>
        <small>Toque para abrir</small>
      </button>
@@ -141,7 +143,7 @@ export function revealHero(r: HeroChestResult, onClose: () => void) {
 export function revealRecipe(r: RecipeChestResult, onClose: () => void) {
   const bp = r.blueprint ? recipeById(r.blueprint) : null;
   const prize = bp
-    ? `<b class="new-tag">PLANTA NOVA!</b><span class="bp-icon">${bp.icon}</span><b>${bp.name}</b>
+    ? `<b class="new-tag">RECEITA NOVA!</b><span class="bp-icon">${slotIcon(bp.slot, TIER_TINT[bp.tier], 64)}</span><b>${bp.name}</b>
        <small>${SLOT_LABEL[bp.slot]} · Tier ${bp.tier} · 🪙${fmt(bp.gold)} para fabricar</small><small class="muted">${bp.flavor}</small>`
     : `<b>Já conhece todas as plantas deste nível</b><small>🪙 +${fmt(r.consolation!.gold)} · ${materialById(r.consolation!.essence)?.name} +2</small>`;
   revealSpecial('chest-receitas', 'Baú de Receitas', '📜 Baú de Receitas', prize, onClose);

@@ -30,14 +30,14 @@ const equippedAny = (s: GameState) => Object.values(s.equipment).some((e) => Obj
 
 export const GOALS: Goal[] = [
   { text: 'Suba o herói ao nível 3', hint: 'Toque em Treinar — ou espere: ele ganha XP lutando.', tab: 'team', done: (s) => maxLevel(s) >= 3, reward: { gold: 60, materials: { metal_t1: 3 } } },
-  { text: 'Fabrique o seu primeiro item', hint: 'Síntese → Taco com Pregos 🏏 (já tem o material).', tab: 'synth', done: (s) => s.items.length >= 1, reward: { gold: 60, materials: { tecido_t1: 3 } } },
+  { text: 'Fabrique o seu primeiro item', hint: 'Forja → Taco com Pregos (já tem o material).', tab: 'synth', done: (s) => s.items.length >= 1, reward: { gold: 60, materials: { tecido_t1: 3 } } },
   { text: 'Equipe o item no herói', hint: 'Heróis → ✨ Melhores itens.', tab: 'team', done: equippedAny, reward: { gold: 150 } },
   { text: 'Derrote o chefe da zona 1', hint: 'Se perder, o herói treina na onda 9 e tenta de novo sozinho.', done: (s) => s.maxZone >= 2, reward: { gold: 200, chest: 'madeira' } },
-  { text: 'Abra o baú de receitas 📜', hint: 'Toque no 🎁 em cima da batalha.', tab: 'daily', done: (s) => s.blueprints.length > STARTING_RECIPES.length, reward: { gold: 300 } },
+  { text: 'Abra o baú de receitas 📜', hint: 'Aba Baús, no menu de baixo.', tab: 'daily', done: (s) => s.blueprints.length > STARTING_RECIPES.length, reward: { gold: 300 } },
   { text: 'Tenha 3 itens', hint: 'Fabrique os outros básicos: Jaqueta, Pulseira, Lanterna.', tab: 'synth', done: (s) => s.items.length >= 3, reward: { gold: 200, materials: { essencia_t1: 2 } } },
   { text: 'Chegue à zona 3 — tem um baú de herói lá!', hint: 'Treine e equipe para ficar mais forte.', tab: 'team', done: (s) => s.maxZone >= 3, reward: { gold: 400 } },
-  { text: 'Abra o baú de herói 🧑‍🚀', hint: 'Toque no 🎁 — o novo herói entra na equipe.', tab: 'daily', done: (s) => s.recruited.length >= 2, reward: { gold: 400 } },
-  { text: 'Recolha uma missão diária', hint: 'No 🎁 estão as 3 missões do dia.', tab: 'daily', done: (s) => !!s.daily?.missions.some((m) => m.claimed), reward: { chest: 'ferro' } },
+  { text: 'Abra o baú de herói 🧑‍🚀', hint: 'Aba Baús — o novo herói entra na equipe.', tab: 'daily', done: (s) => s.recruited.length >= 2, reward: { gold: 400 } },
+  { text: 'Recolha uma missão diária', hint: 'Na aba Baús estão as 3 missões do dia.', tab: 'daily', done: (s) => !!s.daily?.missions.some((m) => m.claimed), reward: { chest: 'ferro' } },
   { text: 'Entre no Bunker Militar', hint: '1 entrada grátis por dia — dá itens e materiais.', tab: 'bunker', done: (s) => s.lastBunkerDay !== null, reward: { gold: 800 } },
   { text: 'Chegue à zona 5', hint: 'Mais heróis e itens = mais ⚡.', tab: 'team', done: (s) => s.maxZone >= 5, reward: { gold: 1500, recipeChests: 1 } },
   { text: 'Chegue à zona 7', hint: 'Lá tem outro baú de herói.', tab: 'team', done: (s) => s.maxZone >= 7, reward: { gold: 2500 } },
