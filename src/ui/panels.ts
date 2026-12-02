@@ -9,6 +9,7 @@ import { BUNKER_TYPES, bunkerPowerNeeded, bunkerZone, isUnlocked, TOTAL_ROOMS, t
 import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
 import { toast } from './account';
+import { autoPick, fusionChance, fusionCost, fusionGroups, nextRarity } from '../core/fusion';
 import { equippedBy, extraItems, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
 import { atLevelCap, groupPower, heroDef, heroMult, heroPower, todayKey, trainCost, type GameState } from '../core/state';
 import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
@@ -25,7 +26,7 @@ import { CHEST_LABEL, revealChest, revealHero, revealRecipe } from './chest';
 import { CLASS_LABEL, closeModal, ELEMENT_ICON, fmt, itemCard, itemName, openModal, PROF_LABEL, RARITY_LABEL, tierBadge } from './common';
 
 export type Tab = 'team' | 'forge' | 'chests' | 'bunker' | 'camp';
-export type ForgeSub = 'synth' | 'items' | 'materials';
+export type ForgeSub = 'synth' | 'fuse' | 'items' | 'materials';
 
 export interface PanelCtx {
   state: GameState;
@@ -308,8 +309,10 @@ function renderForge(el: HTMLElement, ctx: PanelCtx) {
   const s = ctx.state;
   const canCraft = RECIPES.filter((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok).length;
   const matCount = Object.values(s.materials).filter((n) => n > 0).length;
-  el.innerHTML = `<div class="seg">
+  const canFuse = fusionGroups(s).length;
+  el.innerHTML = `<div class="seg seg4">
       <button data-sub="synth" class="${forgeSub === 'synth' ? 'active' : ''}">${icon('hammer', 18)} Fabricar${canCraft ? ` <i class="dot-n">${canCraft}</i>` : ''}</button>
+      <button data-sub="fuse" class="${forgeSub === 'fuse' ? 'active' : ''}">✨ Fundir${canFuse ? ` <i class="dot-n">${canFuse}</i>` : ''}</button>
       <button data-sub="items" class="${forgeSub === 'items' ? 'active' : ''}">${icon('sword', 18, RARITY_TINT.raro)} Itens <small>${s.items.length}</small></button>
       <button data-sub="materials" class="${forgeSub === 'materials' ? 'active' : ''}">${icon('gear', 18, TIER_TINT[1])} Materiais <small>${matCount}</small></button>
     </div><div id="forge-body"></div>`;
@@ -320,7 +323,51 @@ function renderForge(el: HTMLElement, ctx: PanelCtx) {
     }),
   );
   const body = el.querySelector<HTMLElement>('#forge-body')!;
-  ({ synth: renderSynth, items: renderItems, materials: renderMaterials })[forgeSub](body, ctx);
+  ({ synth: renderSynth, fuse: renderFuse, items: renderItems, materials: renderMaterials })[forgeSub](body, ctx);
+}
+
+function renderFuse(el: HTMLElement, ctx: PanelCtx) {
+  const { state, act } = ctx;
+  const order = (r: string) => -['comum', 'incomum', 'raro', 'epico'].indexOf(r);
+  const groups = fusionGroups(state).sort((a, b) => order(a[0].rarity) - order(b[0].rarity) || SLOTS.indexOf(a[0].slot) - SLOTS.indexOf(b[0].slot));
+  const intro = `<p class="hint">3 itens do <b>mesmo tipo</b> e <b>mesma raridade</b> → 1 da raridade seguinte. Se falhar, o <b>melhor volta</b> e a próxima ganha <b>+10%</b>.</p>`;
+  if (!groups.length) {
+    el.innerHTML = `${intro}<div class="empty-state">✨<p>Nenhum grupo de 3 ainda.<br>Fabrique itens repetidos ou ganhe nos baús e no Bunker.</p></div>`;
+    return;
+  }
+  el.innerHTML = `${intro}<div class="fuse-list">${groups.map((g, gi) => {
+    const uids = autoPick(state, g)!;
+    const picked = uids.map((u) => g.find((i) => i.uid === u)!);
+    const rarity = g[0].rarity;
+    const to = nextRarity(rarity)!;
+    const chance = Math.round(fusionChance(state, rarity) * 100);
+    const luck = state.fusionLuck?.[rarity] ?? 0;
+    const cost = fusionCost(picked);
+    const essOk = !cost.essence || (state.materials[cost.essence.id] ?? 0) >= cost.essence.qty;
+    const ok = state.gold >= cost.gold && essOk;
+    const plus = picked.some((i) => (i.plus ?? 0) > 0);
+    return `<div class="fuse-card">
+      <div class="fuse-head">${slotIcon(g[0].slot, RARITY_TINT[rarity], 26)}
+        <span><b style="color:${RARITY_TINT[rarity]}">${g.length}× ${RARITY_LABEL[rarity]}</b> → <b style="color:${RARITY_TINT[to]}">${RARITY_LABEL[to]}</b></span>
+        <em class="fuse-chance">${chance}%${luck ? ` <small>(+${luck * 10}% sorte)</small>` : ''}</em></div>
+      <ul class="fuse-items">${picked.map((i, k) => `<li>${itemName(i)} · Nv ${i.level}${equippedBy(state, i.uid) ? ` · com ${heroDef(equippedBy(state, i.uid)!)?.name}` : ''}${k === 0 ? ' <i>(fica se falhar)</i>' : ''}</li>`).join('')}</ul>
+      ${plus ? `<small class="warn">⚠ Itens aprimorados: o resultado volta a +0.</small>` : ''}
+      <button class="gold" data-fuse="${gi}" ${ok ? '' : 'disabled'}>✨ Fundir · ${coin(cost.gold, 12)}${cost.essence ? ` · ${materialById(cost.essence.id)?.name} ×${cost.essence.qty}` : ''}</button>
+    </div>`;
+  }).join('')}</div>`;
+  el.querySelectorAll<HTMLButtonElement>('[data-fuse]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const g = groups[Number(b.dataset.fuse)];
+      const uids = autoPick(ctx.state, g)!;
+      b.disabled = true;
+      const r = await act({ type: 'fuse', uids });
+      if (r?.type !== 'fuse') return;
+      const it = r.result.item;
+      toast(r.result.success
+        ? `✨ Deu certo! ${itemName(it)} ${RARITY_LABEL[it.rarity]} · Nv ${it.level}`
+        : `💥 Falhou (${Math.round(r.result.chance * 100)}%). ${itemName(it)} voltou — próxima +10%.`);
+    }),
+  );
 }
 
 let itemFilter: ItemSlot | 'all' = 'all';
@@ -342,7 +389,7 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
     ? `<div class="extras-row">${confirmExtras
         ? `<button class="danger" id="extras-go">♻️ Confirmar: desmontar ${extras} ${extras === 1 ? 'item' : 'itens'}</button><button id="extras-no">Cancelar</button>`
         : `<button id="extras-ask">♻️ Desmontar sobras (${extras})</button>`}
-        <small>Fica com os 5 melhores de cada tipo, os equipados, os aprimorados e épicos+.</small></div>`
+        <small>Fica com os 5 melhores de cada tipo, os equipados, os aprimorados e épicos+.${fusionGroups(state).length ? ' <b>Dica: antes, veja ✨ Fundir.</b>' : ''}</small></div>`
     : '';
   el.innerHTML = `${extrasBtn}${slotChips('filter', itemFilter, `Todos (${state.items.length})`)}
     ${items.length

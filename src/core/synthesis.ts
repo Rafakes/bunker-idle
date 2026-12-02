@@ -69,7 +69,11 @@ export function rollItem(recipe: Recipe, catalystIds: string[], pityCounter: num
     rarity = 'epico';
     nextPity = 0;
   }
-  const level = (recipe.level ?? itemLevel(recipe.tier));
+  return { item: makeItem(recipe, rarity, recipe.level ?? itemLevel(recipe.tier), rng), pityCounter: nextPity };
+}
+
+/** Cria o item de uma receita com raridade e nível dados (síntese, baús, fusão). */
+export function makeItem(recipe: Recipe, rarity: Rarity, level: number, rng: Rng): Item {
   const mult = RARITY_MULT[rarity];
   const roll = (key: StatKey, share: number, spread: number) =>
     Math.max(1, Math.round(level * STAT_SCALE[key] * share * mult * (1 - spread + rng() * spread * 2)));
@@ -79,7 +83,7 @@ export function rollItem(recipe: Recipe, catalystIds: string[], pityCounter: num
   stats[primary] = roll(primary, 1, PRIMARY_SPREAD);
   stats[recipe.secondary] = (stats[recipe.secondary] ?? 0) + roll(recipe.secondary, SECONDARY_SHARE, SECONDARY_SPREAD);
 
-  const item: Item = {
+  return {
     uid: Math.floor(rng() * 1e12).toString(36),
     slot: recipe.slot,
     rarity,
@@ -89,7 +93,6 @@ export function rollItem(recipe: Recipe, catalystIds: string[], pityCounter: num
     name: recipe.name,
     plus: 0,
   };
-  return { item, pityCounter: nextPity };
 }
 
 export interface CraftCheck {

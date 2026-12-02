@@ -4,7 +4,7 @@ import { HEROES } from '../data/heroes';
 import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
 import { emptyPrestige, prestigeGold, prestigeStat, type Prestige } from './prestige';
 import { baseRank, heroRank, isRecruited, levelCap, RANK_STAT, teamSize } from './roster';
-import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
+import type { HeroDef, Item, ItemSlot, Rarity, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
 import { addChest, emptyChests, track, type Chests, type Daily } from './progress';
 import type { ChestTier } from '../data/types';
@@ -40,6 +40,8 @@ export interface GameState {
   /** heroId → slot → uid do item equipado */
   equipment: Record<string, Partial<Record<ItemSlot, string>>>;
   pity: number;
+  /** fusões falhadas seguidas por raridade (cada uma dá +10% na próxima) */
+  fusionLuck?: Partial<Record<Rarity, number>>;
   /** receitas (plantas) conhecidas */
   blueprints: string[];
   /** baús guardados por abrir */

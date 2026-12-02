@@ -19,6 +19,7 @@ import { build, CampError } from './camp';
 import { evacuate, PrestigeError } from './prestige';
 import type { ChestTier } from '../data/types';
 import type { Item } from '../data/types';
+import { fuse, FusionError, type FusionResult } from './fusion';
 
 export type Action =
   | { type: 'synth'; recipeId: string; catalysts: string[] }
@@ -34,6 +35,7 @@ export type Action =
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'dismantleExtras' }
+  | { type: 'fuse'; uids: string[] }
   | { type: 'train'; heroId: string }
   | { type: 'equip'; heroId: string; uid: string }
   | { type: 'unequip'; heroId: string; slot: ItemSlot }
@@ -55,11 +57,12 @@ export type ActionResult =
   | { type: 'heroChest'; result: HeroChestResult }
   | { type: 'recipeChest'; result: RecipeChestResult }
   | { type: 'dismantle'; gold: number; materials: Record<string, number>; count?: number }
+  | { type: 'fuse'; result: FusionResult }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
 
 /** Ações que usam sorte: o navegador espera pelo servidor para saber o resultado. */
-export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'dismantleExtras', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
+export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'dismantleExtras', 'fuse', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
 export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'moveHero', 'autoFormation', 'challengeBoss', 'promote', 'build', 'evacuate', 'openStarterChest', 'openHeroChest']);
@@ -98,6 +101,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'dismantle', uid: str('uid') };
     case 'dismantleExtras':
       return { type: 'dismantleExtras' };
+    case 'fuse':
+      return { type: 'fuse', uids: strArr('uids', 3) };
     case 'train':
       return { type: 'train', heroId: str('heroId') };
     case 'promote':
@@ -189,6 +194,15 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
       for (const [id, n] of Object.entries(r.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
       return { type: 'dismantle', ...r };
     }
+    case 'fuse':
+      try {
+        const result = fuse(state, action.uids, rng);
+        track(state, 'craft');
+        return { type: 'fuse', result };
+      } catch (e) {
+        if (e instanceof FusionError) fail(e.message);
+        throw e;
+      }
     case 'dismantleExtras': {
       const extras = extraItems(state);
       if (!extras.length) fail('Nenhuma sobra para desmontar');

@@ -3,10 +3,10 @@
  * Uso: npx tsx scripts/pacing.ts [horas=10]   (grava docs/pacing.json)
  */
 import { writeFileSync } from 'node:fs';
-import { PROFILES, medianPacing, checkPacing, checkSpread } from '../src/sim/pacing';
+import { PROFILES, PACING_SEEDS, medianPacing, checkPacing, checkSpread } from '../src/sim/pacing';
 
 const HOURS = Number(process.argv[2] ?? 10);
-const SEEDS = [3, 7, 11, 19, 23];
+const SEEDS = PACING_SEEDS;
 
 const results = PROFILES.map((p) => medianPacing(p, HOURS, SEEDS));
 const checks = checkPacing(results);

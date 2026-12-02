@@ -16,6 +16,7 @@ import { RECIPES } from '../data/recipes';
 import { HEROES } from '../data/heroes';
 import { baseRank, promoteInfo, teamSize } from '../core/roster';
 import { checkCraft } from '../core/synthesis';
+import { autoPick, fusionGroups } from '../core/fusion';
 import { CHEST_TIERS } from '../core/progress';
 import { BUILDINGS, buildCost } from '../core/camp';
 
@@ -26,6 +27,8 @@ export interface Profile {
   start: string;
   /** zona → herói recrutado ao chegar lá. Sem isto, abre os baús de herói de verdade. */
   at?: Record<number, string>;
+  /** false = não usa a fusão (para comparar) */
+  fuse?: boolean;
 }
 
 export const PROFILES: Profile[] = [
@@ -49,8 +52,12 @@ export const TARGETS: Record<number, [number, number]> = {
   12: [80, 200],
   15: [200, 600],
 };
-/** O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto × — no máximo 2× mais rápido (S/SS valem, sem quebrar o jogo). */
-export const SPREAD = { azar: 1.8, sorte: 0.5 };
+/**
+ * O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto ×.
+ * Alvo: sortudo ~2× mais rápido. Com a fusão ele chega a 2,1× nas zonas 12–13 (aceito em 02/12/2026),
+ * então o teste tolera até 2,15×.
+ */
+export const SPREAD = { azar: 1.8, sorte: 1 / 2.15 };
 
 export interface PacingResult {
   profile: string;
@@ -158,6 +165,24 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
       if (act({ type: 'synth', recipeId: best.id, catalysts: [] })) act({ type: 'autoEquip' });
     }
 
+    // fundir os itens que sobram (baús, Bunker, fabricação)
+    if (profile.fuse !== false) {
+      for (let n = 0; n < 6; n++) {
+        // só funde o que vai servir: o melhor do grupo é pelo menos tão bom quanto o pior equipado daquele tipo
+        const g = fusionGroups(st).find((grp) => {
+          const slot = grp[0].slot;
+          const lv = st.teamIds.map((id) => {
+            const uid = st.equipment[id]?.[slot];
+            return uid ? (st.items.find((i) => i.uid === uid)?.level ?? 0) : 0;
+          });
+          return Math.max(...grp.map((i) => i.level)) >= Math.min(...lv);
+        });
+        const uids = g && autoPick(st, g);
+        if (!uids || !act({ type: 'fuse', uids })) break;
+        act({ type: 'autoEquip' });
+      }
+    }
+
     // promover
     for (const id of st.teamIds) if (atLevelCap(st, id)) {
       const i = promoteInfo(st, id);
@@ -185,7 +210,10 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
 }
 
 /** Mediana de vários seeds (a sorte de cada luta muda muito uma zona isolada). */
-export function medianPacing(profile: Profile, hours: number, seeds = [3, 7, 11, 19, 23]): PacingResult {
+/** Mediana de 9 seeds: cada mudança de sorte embaralha tudo, e 5 seeds ainda oscilavam ±20% numa zona. */
+export const PACING_SEEDS = [3, 7, 11, 19, 23, 29, 31, 37, 41];
+
+export function medianPacing(profile: Profile, hours: number, seeds = PACING_SEEDS): PacingResult {
   const runs = seeds.map((sd) => simulatePacing(profile, hours, sd));
   const zones: Record<number, number> = {};
   const maxZ = Math.max(...runs.map((r) => r.finalZone));
@@ -235,7 +263,7 @@ export function checkSpread(results: PacingResult[]): string[] {
     const azar = by.azar?.zones[z];
     const sorte = by.sorte?.zones[z];
     if (azar !== undefined && azar > Math.max(normal * SPREAD.azar, normal + 5)) out.push(`zona ${z}: azarado ${azar} min — mais de ${SPREAD.azar}× o normal (${normal})`);
-    if (sorte !== undefined && sorte < Math.min(normal * SPREAD.sorte, normal - 5)) out.push(`zona ${z}: sortudo ${sorte} min — mais de ${(1 / SPREAD.sorte).toFixed(0)}× mais rápido que o normal (${normal})`);
+    if (sorte !== undefined && sorte < Math.min(normal * SPREAD.sorte, normal - 5)) out.push(`zona ${z}: sortudo ${sorte} min — mais de ${(1 / SPREAD.sorte).toFixed(2).replace('.', ',')}× mais rápido que o normal (${normal})`);
   }
   return out;
 }

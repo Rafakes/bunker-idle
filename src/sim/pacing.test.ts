@@ -10,5 +10,5 @@ describe('ritmo do jogo', () => {
     const results = PROFILES.map((p) => medianPacing(p, 10));
     const problems = [...checkPacing(results).flatMap((c) => c.problems), ...checkSpread(results)];
     expect(problems).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 });

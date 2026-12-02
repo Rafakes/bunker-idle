@@ -587,3 +587,51 @@ describe('melhorias da avaliação', () => {
     expect(heals.every((e) => e.type === 'heal' && e.from === 1)).toBe(true);
   });
 });
+
+import { autoPick, fuse, fusionGroups } from './fusion';
+
+describe('fusão', () => {
+  const mk = (uid: string, level: number, extra: Partial<Item> = {}): Item => ({ uid, slot: 'arma', rarity: 'comum', level, stats: { atk: level }, recipeId: 'facao', name: 'Facão de Sucata', ...extra });
+
+  it('3 iguais viram 1 da raridade seguinte (nível do melhor) e vai para quem usava o melhor', () => {
+    const s = newGame();
+    s.gold = 10_000;
+    s.items.push(mk('a', 10), mk('b', 8), mk('c', 6));
+    equip(s, s.teamIds[0], 'a');
+    const r = fuse(s, ['a', 'b', 'c'], () => 0); // rng 0 = sucesso
+    expect(r.success).toBe(true);
+    expect(r.item.rarity).toBe('incomum');
+    expect(r.item.level).toBe(10);
+    expect(s.items.map((i) => i.uid)).toEqual([r.item.uid]);
+    expect(s.equipment[s.teamIds[0]].arma).toBe(r.item.uid);
+    expect(s.fusionLuck?.comum).toBe(0);
+  });
+
+  it('se falhar, o melhor volta, os outros somem e a próxima ganha +10%', () => {
+    const s = newGame();
+    s.gold = 10_000;
+    s.items.push(mk('a', 10), mk('b', 8), mk('c', 6));
+    const r = fuse(s, ['a', 'b', 'c'], () => 0.99);
+    expect(r.success).toBe(false);
+    expect(s.items.map((i) => i.uid)).toEqual(['a']);
+    expect(s.fusionLuck?.comum).toBe(1);
+  });
+
+  it('a escolha automática nunca tira item de outro herói', () => {
+    const s = newGame();
+    s.items.push(mk('a', 10), mk('b', 8), mk('c', 6));
+    equip(s, s.teamIds[0], 'b');
+    expect(autoPick(s, s.items)).toBeNull(); // só sobram 1 fora de uso além do melhor
+    expect(fusionGroups(s)).toHaveLength(0);
+    s.items.push(mk('d', 4));
+    expect(autoPick(s, s.items)).toEqual(['a', 'd', 'c']);
+  });
+
+  it('recusa tipos ou raridades diferentes e lendário', () => {
+    const s = newGame();
+    s.gold = 1e6;
+    s.items.push(mk('a', 10), mk('b', 8), mk('c', 6, { slot: 'armadura' }), mk('l1', 10, { rarity: 'lendario' }), mk('l2', 10, { rarity: 'lendario' }), mk('l3', 10, { rarity: 'lendario' }));
+    expect(() => fuse(s, ['a', 'b', 'c'], () => 0)).toThrow(/mesmo tipo/);
+    expect(() => fuse(s, ['l1', 'l2', 'l3'], () => 0)).toThrow(/máxima/);
+  });
+});

@@ -104,6 +104,7 @@ export function sanitizeImport(raw: unknown): GameState {
   s.teamIds = s.teamIds.filter((id) => s.recruited.includes(id));
   if (!s.teamIds.length) s.teamIds = s.recruited.slice(0, 3);
   s.fragments = {};
+  s.fusionLuck = {};
   s.heroChests = 0;
   s.recipeChests = 0;
   for (const k of Object.keys(s.camp) as (keyof typeof s.camp)[]) s.camp[k] = num(s.camp[k], 3);
@@ -428,6 +429,7 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
   if (r.type === 'dismantle') return { gold: r.gold, count: r.count ?? 1 };
+  if (r.type === 'fuse') return { from: r.result.from, success: r.result.success, chance: r.result.chance, level: r.result.item.level };
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };
   if (r.type === 'evacuate') return { medals: r.medals };
