@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
     t: typeof body.t === 'number' ? body.t : undefined,
     seed: typeof body.seed === 'number' ? body.seed : undefined,
     localState: body.localState,
+    ui: body.ui,
   } as const;
 
   // Até 3 tentativas se outro pedido do mesmo jogador gravar ao mesmo tempo

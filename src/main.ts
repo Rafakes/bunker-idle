@@ -21,6 +21,7 @@ import { themeForZone } from './art/backgrounds';
 import '@fontsource/pixelify-sans/500.css';
 import '@fontsource/pixelify-sans/700.css';
 import { supabase } from './net/api';
+import { logTab, logUi, startUiLog } from './net/uiLog';
 import { recipeById } from './data/recipes';
 import { pendingCount, totalChests } from './core/progress';
 import { showStarter } from './ui/starter';
@@ -103,6 +104,7 @@ async function act(action: Action) {
   knownRecipe = ctrl.state.recipeChests;
   knownBlueprints = ctrl.state.blueprints.length; // plantas vindas de ações (ex.: Bunker) aparecem no baú
   if (!out.ok) {
+    logUi('fail', `${action.type}:${out.error}`);
     toast(out.error);
     sfx.fail();
   } else if (['build', 'promote', 'recruit', 'train'].includes(action.type)) sfx.coin();
@@ -266,6 +268,7 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('active'));
     b.classList.add('active');
     tab = b.dataset.tab as Tab;
+    logTab(tab);
     sfx.click();
     rerender();
     $('panel').scrollTop = 0;
@@ -372,5 +375,7 @@ supabase.auth.onAuthStateChange((event) => {
 });
 
 rerender();
+startUiLog();
+logTab(tab);
 void ctrl.start().then(rerender);
 setupPwa();

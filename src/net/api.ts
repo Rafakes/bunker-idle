@@ -1,6 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { GameRequest, GameResponse } from '../server/handler';
 import { GAME_FUNCTION_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from './config';
+import { drainUi, requeueUi } from './uiLog';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
@@ -24,19 +25,24 @@ export async function callGame(body: GameRequest, timeoutMs = 12000): Promise<Ga
   if (!token) throw new NetworkError('Sem sessão');
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const ui = drainUi();
   try {
     const res = await fetch(GAME_FUNCTION_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_PUBLISHABLE_KEY },
-      body: JSON.stringify(body),
+      body: JSON.stringify(ui.length ? { ...body, ui } : body),
       signal: ctrl.signal,
     });
     const json = await res.json().catch(() => null);
     if (res.status === 422 && json) return json as GameResponse; // ação recusada, mas com o estado certo
-    if (!res.ok || !json) throw new NetworkError(json?.error ?? `Erro ${res.status}`);
+    if (!res.ok || !json) {
+      requeueUi(ui);
+      throw new NetworkError(json?.error ?? `Erro ${res.status}`);
+    }
     return json as GameResponse;
   } catch (e) {
     if (e instanceof NetworkError) throw e;
+    requeueUi(ui);
     throw new NetworkError('Sem conexão');
   } finally {
     clearTimeout(timer);

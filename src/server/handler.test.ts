@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng';
 import { GameSession } from '../core/session';
 import { teamGame as newGame } from '../core/testing';
-import { handleRequest, ONLINE_GRACE_MS, type GameResponse, type SaveRow } from './handler';
+import { snapshot, handleRequest, ONLINE_GRACE_MS, type GameResponse, type SaveRow } from './handler';
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0);
 const rand = createRng(99);
@@ -93,6 +93,20 @@ describe('servidor', () => {
     const log = b.logs.find((l) => l.kind === 'action:train')!;
     expect(log.payload.heroId).toBe(hero);
     expect(Number(log.payload.goldDelta)).toBeLessThan(0);
+  });
+
+  it('guarda eventos da interface limpos e o que o jogador está deixando de fazer', () => {
+    const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
+    const ui = [{ t: 10, e: 'tab', d: 'forge' }, { t: 20, e: 'tap', d: 'x'.repeat(200) }, { e: '<script>' }, 'lixo', { t: 30, e: 'tab_left', d: 'team', n: 12.34 }];
+    const b = handleRequest(a.row, { op: 'sync', ui }, T0 + 1000, rand);
+    const log = b.logs.find((l) => l.kind === 'ui')!;
+    const evs = log.payload.events as { e: string; d?: string; n?: number }[];
+    expect(evs.map((e) => e.e)).toEqual(['tab', 'tap', 'tab_left']);
+    expect(evs[1].d!.length).toBe(60);
+    expect(evs[2].n).toBe(12.3);
+    const idle = snapshot(b.row.state).idle;
+    expect(idle.bunkerFree).toBe(true);
+    expect(typeof idle.trainable).toBe('number');
   });
 
   it('tempo fora conta como offline e recomeça a janela', () => {

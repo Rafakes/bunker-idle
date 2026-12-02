@@ -14,7 +14,13 @@ import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
 import { createBattle, migrate, newGame, offlineProgress, SAVE_VERSION, teamWithLevels, type GameState } from '../core/state';
 import { teamPower } from '../core/combat';
 import { createRng } from '../core/rng';
-import { heroBonus } from '../core/items';
+import { equippedBy, heroBonus, itemScore } from '../core/items';
+import { currentGoal } from '../core/goals';
+import { canEnterBunker, trainCost, atLevelCap } from '../core/state';
+import { promoteInfo, teamSize } from '../core/roster';
+import { BUILDINGS, buildCost } from '../core/camp';
+import { checkCraft } from '../core/synthesis';
+import { RECIPES } from '../data/recipes';
 import { ensureDaily, todayKey } from '../core/progress';
 import { HEROES } from '../data/heroes';
 import { baseRank } from '../core/roster';
@@ -52,6 +58,8 @@ export interface GameRequest {
   seed?: number;
   /** save local (só usado na criação da conta) */
   localState?: unknown;
+  /** eventos da interface desde o último pedido (abas, toques, erros) — só para análise */
+  ui?: unknown;
 }
 
 export interface OfflineSummary {
@@ -243,7 +251,11 @@ export function handleRequest(
     }
   }
 
-  // 4) Telemetria: zonas novas, com o tempo de partida (relógio) e o tempo ativo
+  // 4) Telemetria: eventos da interface (o que o jogador abre, toca e não consegue fazer)
+  const ui = cleanUi(req.ui);
+  if (ui.length) logs.push({ kind: 'ui', payload: { events: ui, zone: session.state.maxZone } });
+
+  // Telemetria: zonas novas, com o tempo de partida (relógio) e o tempo ativo
   for (let z = zoneBefore + 1; z <= session.state.maxZone; z++) {
     const st = session.state;
     logs.push({
@@ -332,7 +344,64 @@ export function snapshot(st: GameState) {
     fragments: Object.values(st.fragments).reduce((a, b) => a + b, 0),
     pity: st.pity,
     medals: st.prestige.medals,
+    idle: missed(st),
   };
+}
+
+/** O que o jogador poderia fazer agora e não está fazendo (recompensas paradas, ouro sem uso…). */
+function missed(st: GameState, now = Date.now()) {
+  const goal = currentGoal(st);
+  const daily = st.daily;
+  const team = st.teamIds;
+  const betterIdle = st.items.filter((it) => {
+    if (equippedBy(st, it.uid)) return false;
+    return team.some((h) => {
+      const cur = st.equipment[h]?.[it.slot];
+      const curItem = cur ? st.items.find((i) => i.uid === cur) : undefined;
+      return !curItem || itemScore(it) > itemScore(curItem);
+    });
+  }).length;
+  return {
+    goalReady: !!goal && goal.done(st),
+    missionsReady: daily ? daily.missions.filter((m) => !m.claimed && m.progress >= m.target).length : 0,
+    bonusReady: !!daily && !daily.bonusClaimed && daily.missions.every((m) => m.claimed),
+    chests: st.chests.madeira + st.chests.ferro + st.chests.ouro + st.heroChests + st.recipeChests,
+    bunkerFree: st.teamIds.length > 0 && st.lastBunkerDay !== todayKey(new Date(now)),
+    trainable: team.filter((h) => !atLevelCap(st, h) && trainCost(st, h) <= st.gold).length,
+    promotable: team.filter((h) => {
+      if (!atLevelCap(st, h)) return false;
+      const i = promoteInfo(st, h);
+      return i.goldOk && i.fragsOk && !i.missing.length && !i.maxed;
+    }).length,
+    buildable: BUILDINGS.filter((b) => {
+      const lv = st.camp[b.id] ?? 0;
+      if (lv >= b.max) return false;
+      const c = buildCost(b, lv, st.zone);
+      return c.gold <= st.gold && Object.entries(c.materials).every(([m, n]) => (st.materials[m] ?? 0) >= n);
+    }).map((b) => b.id),
+    craftable: RECIPES.filter((r) => st.blueprints.includes(r.id) && checkCraft(st, r, []).ok).length,
+    betterItemsIdle: betterIdle,
+    freeSlots: Math.max(0, Math.min(teamSize(st), st.recruited.length) - team.length),
+    farming: st.farmMode,
+    canBunker: canEnterBunker(st, now),
+  };
+}
+
+/** Eventos da interface: lista curta e limpa (nada que o navegador mande é confiável). */
+function cleanUi(raw: unknown): { t: number; e: string; d?: string; n?: number }[] {
+  if (!Array.isArray(raw)) return [];
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined);
+  return raw.slice(0, 80).flatMap((x) => {
+    if (!x || typeof x !== 'object') return [];
+    const o = x as Record<string, unknown>;
+    const e = str(o.e, 24);
+    if (!e || !/^[a-z:_-]+$/i.test(e)) return [];
+    const ev: { t: number; e: string; d?: string; n?: number } = { t: typeof o.t === 'number' && Number.isFinite(o.t) ? Math.round(o.t) : 0, e };
+    const d = str(o.d, 60);
+    if (d) ev.d = d;
+    if (typeof o.n === 'number' && Number.isFinite(o.n)) ev.n = Math.round(o.n * 10) / 10;
+    return [ev];
+  });
 }
 
 /** Luta de teste de 60 s (seed fixo, onda normal) contando dano e cura de cada herói da equipe. */
