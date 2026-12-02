@@ -8,7 +8,8 @@ import type { ItemSlot, Rarity } from '../data/types';
 import { BUNKER_TYPES, bunkerPowerNeeded, bunkerZone, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
 import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
-import { equippedBy, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
+import { toast } from './account';
+import { equippedBy, extraItems, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
 import { atLevelCap, groupPower, heroDef, heroMult, heroPower, todayKey, trainCost, type GameState } from '../core/state';
 import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
@@ -324,6 +325,7 @@ function renderForge(el: HTMLElement, ctx: PanelCtx) {
 
 let itemFilter: ItemSlot | 'all' = 'all';
 let confirmDismantle: string | null = null;
+let confirmExtras = false;
 
 function slotChips(attr: string, current: string, all: string) {
   return `<div class="chips">
@@ -335,7 +337,14 @@ function slotChips(attr: string, current: string, all: string) {
 function renderItems(el: HTMLElement, ctx: PanelCtx) {
   const { state, act, rerender } = ctx;
   const items = state.items.filter((i) => itemFilter === 'all' || i.slot === itemFilter).sort((a, b) => itemScore(b) - itemScore(a));
-  el.innerHTML = `${slotChips('filter', itemFilter, `Todos (${state.items.length})`)}
+  const extras = extraItems(state).length;
+  const extrasBtn = extras
+    ? `<div class="extras-row">${confirmExtras
+        ? `<button class="danger" id="extras-go">♻️ Confirmar: desmontar ${extras} ${extras === 1 ? 'item' : 'itens'}</button><button id="extras-no">Cancelar</button>`
+        : `<button id="extras-ask">♻️ Desmontar sobras (${extras})</button>`}
+        <small>Fica com os 5 melhores de cada tipo, os equipados, os aprimorados e épicos+.</small></div>`
+    : '';
+  el.innerHTML = `${extrasBtn}${slotChips('filter', itemFilter, `Todos (${state.items.length})`)}
     ${items.length
       ? `<div class="cards">${items.map((item) => {
           const owner = equippedBy(state, item.uid);
@@ -367,6 +376,23 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
       });
     }),
   );
+  el.querySelector('#extras-ask')?.addEventListener('click', () => {
+    confirmExtras = true;
+    rerender();
+  });
+  el.querySelector('#extras-no')?.addEventListener('click', () => {
+    confirmExtras = false;
+    rerender();
+  });
+  el.querySelector<HTMLButtonElement>('#extras-go')?.addEventListener('click', async (e) => {
+    confirmExtras = false;
+    (e.currentTarget as HTMLButtonElement).disabled = true;
+    const r = await act({ type: 'dismantleExtras' });
+    if (r?.type === 'dismantle') {
+      const mats = Object.values(r.materials).reduce((a, b) => a + b, 0);
+      toast(`♻️ ${r.count} itens desmontados: +${r.gold.toLocaleString('pt-BR')} ouro e ${mats} materiais`);
+    }
+  });
   el.querySelectorAll<HTMLButtonElement>('[data-ask]').forEach((b) =>
     b.addEventListener('click', () => {
       confirmDismantle = b.dataset.ask!;

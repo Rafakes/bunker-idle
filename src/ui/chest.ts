@@ -147,6 +147,6 @@ export function revealRecipe(r: RecipeChestResult, onClose: () => void) {
   const prize = bp
     ? `<b class="new-tag">RECEITA NOVA!</b><span class="bp-icon">${slotIcon(bp.slot, TIER_TINT[bp.tier], 64)}</span><b>${bp.name}</b>
        <small>${SLOT_LABEL[bp.slot]} · Tier ${bp.tier} · 🪙${fmt(bp.gold)} para fabricar</small><small class="muted">${bp.flavor}</small>`
-    : `<b>Já conhece todas as plantas deste nível</b><small>🪙 +${fmt(r.consolation!.gold)} · ${materialById(r.consolation!.essence)?.name} +2</small>`;
+    : `<b>Já conhece todas as plantas deste nível</b><small>🪙 +${fmt(r.consolation!.gold)} · ${materialById(r.consolation!.essence)?.name} +3${r.consolation!.upMat ? ` · ${materialById(r.consolation!.upMat)?.name} +2` : ''}</small>`;
   revealSpecial('chest-receitas', 'Baú de Receitas', '📜 Baú de Receitas', prize, onClose);
 }

@@ -7,7 +7,8 @@ import './style.css';
 import { BattleScene } from './game/BattleScene';
 import { GameController } from './game/controller';
 import { type Battle, type BattleEvent } from './core/combat';
-import { bunkerType, createBunkerBattle, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
+import { bunkerType, createBunkerBattle, hasBunkerPower, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
+import { BUILDINGS, buildCost } from './core/camp';
 import type { Action } from './core/actions';
 import { groupPower } from './core/state';
 import { BALANCE } from './data/balance';
@@ -178,7 +179,7 @@ function paintPips(current: number, total: number) {
   }).join('');
 }
 
-const GOAL_TAB: Record<string, Tab> = { team: 'team', synth: 'forge', bunker: 'bunker', daily: 'chests' };
+const GOAL_TAB: Record<string, Tab> = { team: 'team', synth: 'forge', bunker: 'bunker', daily: 'chests', camp: 'camp' };
 
 /** Barra do objetivo atual: diz o que fazer agora e onde tocar. */
 function paintGoal() {
@@ -214,7 +215,14 @@ function paintTabDots() {
   badge('team', train);
   badge('forge', craft);
   badge('chests', pendingCount(s));
-  badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) ? 1 : 0);
+  badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) && hasBunkerPower(s) ? 1 : 0);
+  // Base: quantas construções dá para subir agora (ouro + materiais)
+  badge('camp', BUILDINGS.filter((b) => {
+    const lv = s.camp[b.id] ?? 0;
+    if (lv >= b.max) return false;
+    const c = buildCost(b, lv, s.zone);
+    return c.gold <= s.gold && Object.entries(c.materials).every(([m, n]) => (s.materials[m] ?? 0) >= n);
+  }).length);
 }
 
 function rerender() {

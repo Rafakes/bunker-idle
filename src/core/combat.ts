@@ -63,7 +63,7 @@ export interface ZombieUnit {
 export type BattleEvent =
   /** from: índice do herói (alvo zumbi) ou id do zumbi (alvo herói); turret = veio da torreta */
   | { type: 'damage'; target: 'hero' | 'zombie'; index: number; amount: number; crit?: boolean; from?: number; turret?: boolean; dodge?: boolean }
-  | { type: 'heal'; index: number; amount: number }
+  | { type: 'heal'; index: number; amount: number; from?: number }
   | { type: 'skill'; index: number; name: string }
   | { type: 'magic'; zombieId: number; name: string }
   | { type: 'kill'; zombieId: number; kind: KillKind }
@@ -366,13 +366,13 @@ export class Battle {
       case 'heal': {
         const hurt = this.aliveHeroes().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
         if (!hurt || hurt.hp >= hurt.maxHp) return false; // guarda a cura
-        this.healHero(hurt, h.atk * mult + hurt.maxHp * (s.pct ?? 0.1));
+        this.healHero(hurt, h.atk * mult + hurt.maxHp * (s.pct ?? 0.1), i);
         break;
       }
       case 'healAll': {
         const team = this.aliveHeroes();
         if (team.every((x) => x.hp >= x.maxHp && !x.poison)) return false;
-        for (const x of team) this.healHero(x, h.atk * mult + x.maxHp * (s.pct ?? 0.08));
+        for (const x of team) this.healHero(x, h.atk * mult + x.maxHp * (s.pct ?? 0.08), i);
         break;
       }
       case 'turret':
@@ -405,11 +405,11 @@ export class Battle {
     return true;
   }
 
-  private healHero(x: HeroUnit, amount: number) {
+  private healHero(x: HeroUnit, amount: number, from?: number) {
     const a = Math.round(amount);
     x.hp = Math.min(x.maxHp, x.hp + a);
     x.poison = null;
-    this.events.push({ type: 'heal', index: this.heroes.indexOf(x), amount: a });
+    this.events.push({ type: 'heal', index: this.heroes.indexOf(x), amount: a, from });
   }
 
   private stepTurret(dt: number) {

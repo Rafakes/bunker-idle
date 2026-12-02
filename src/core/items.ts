@@ -95,6 +95,21 @@ export function autoEquip(inv: Inventory, heroIds: string[]) {
   }
 }
 
+/**
+ * Sobras: itens fora de uso que nunca vão servir — por espaço, fica com os 5 melhores de cada
+ * tipo (equipe cheia) e com os equipados. Não conta itens aprimorados nem épicos/lendários.
+ */
+export function extraItems(inv: Inventory, keep = 5): Item[] {
+  const out: Item[] = [];
+  for (const slot of SLOTS) {
+    const all = inv.items.filter((i) => i.slot === slot).sort((a, b) => itemScore(b) - itemScore(a));
+    all.slice(keep).forEach((i) => {
+      if (!equippedBy(inv, i.uid) && !(i.plus ?? 0) && i.rarity !== 'epico' && i.rarity !== 'lendario') out.push(i);
+    });
+  }
+  return out;
+}
+
 /** Desmontar: devolve ouro e materiais do tier do item. Não desmonta itens equipados. */
 export function dismantle(inv: Inventory, uid: string, rng: Rng) {
   const item = findItem(inv, uid);

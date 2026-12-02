@@ -550,3 +550,40 @@ describe('formação', () => {
     expect(b.heroes[0].hp).toBeLessThan(b.heroes[0].maxHp); // Lia (frente) apanha
   });
 });
+
+import { extraItems } from './items';
+import { applyAction } from './actions';
+
+describe('melhorias da avaliação', () => {
+  it('Desmontar sobras fica com os 5 melhores de cada tipo, equipados, aprimorados e épicos', () => {
+    const s = newGame();
+    for (let i = 0; i < 9; i++) s.items.push({ uid: `a${i}`, slot: 'arma', rarity: 'comum', level: 10 + i, stats: { atk: 10 + i } });
+    s.items.push({ uid: 'plus', slot: 'arma', rarity: 'comum', level: 1, stats: { atk: 1 }, plus: 1 });
+    s.items.push({ uid: 'epic', slot: 'arma', rarity: 'epico', level: 1, stats: { atk: 1 } });
+    equip(s, s.teamIds[0], 'a0'); // o pior, mas equipado
+    const extras = extraItems(s).map((i) => i.uid).sort();
+    expect(extras).toEqual(['a1', 'a2', 'a3']);
+    const r = applyAction(s, { type: 'dismantleExtras' }, createRng(1), Date.now());
+    expect(r.type === 'dismantle' && r.count).toBe(3);
+    expect(s.items).toHaveLength(8);
+    expect(extraItems(s)).toHaveLength(0);
+  });
+
+  it('objetivos novos só no fim da lista (saves guardam o índice)', () => {
+    expect(GOALS[12].text).toContain('zona 10');
+    expect(GOALS.some((g) => g.tab === 'camp')).toBe(true);
+  });
+
+  it('a cura conta para quem curou', () => {
+    const def = HEROES.find((h) => h.id === 'ana')!;
+    const tank = HEROES.find((h) => h.id === 'bruno')!;
+    const b = new Battle({ team: [{ def: tank, level: 5 }, { def, level: 5 }], zone: 3, wave: 5, rng: createRng(3) });
+    const heals: BattleEvent[] = [];
+    for (let i = 0; i < 600; i++) {
+      b.tick(0.1);
+      heals.push(...b.drainEvents().filter((e) => e.type === 'heal'));
+    }
+    expect(heals.length).toBeGreaterThan(0);
+    expect(heals.every((e) => e.type === 'heal' && e.from === 1)).toBe(true);
+  });
+});

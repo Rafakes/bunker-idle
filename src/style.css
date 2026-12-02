@@ -478,3 +478,6 @@ button, .pill, .power, .stat-row b, .mat-tile b, .tier, .big-gains b, .lvl-row b
 .pp-need small { color: var(--muted); font-size: 12px; }
 .pp-tag { font-style: normal; font-size: .75em; color: #c9a93a; margin-left: 2px; }
 .slot-big small .pp i { display: none; }
+
+.extras-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.extras-row small { flex-basis: 100%; color: var(--muted); font-size: 11px; }

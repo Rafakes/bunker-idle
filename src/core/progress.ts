@@ -67,13 +67,13 @@ export const missionIcon = (k: MissionKind) => MISSION_ICON[k];
 
 function target(kind: MissionKind, zone: number): number {
   switch (kind) {
-    case 'kill': return 400;
-    case 'boss': return 1;
+    case 'kill': return 600;
+    case 'boss': return 2;
     case 'anomalous': return 2;
-    case 'gold': return Math.round((2000 * zone) / 100) * 100;
-    case 'craft': return 3;
+    case 'gold': return Math.round((3000 * zone) / 100) * 100;
+    case 'craft': return 5;
     case 'enhance': return 3;
-    case 'open': return 2;
+    case 'open': return 3;
     case 'bunker': return 1;
   }
 }

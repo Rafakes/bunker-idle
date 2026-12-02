@@ -139,9 +139,11 @@ export class GameController {
 
   // ───────── Ações ─────────
 
-  async act(action: Action): Promise<ActOutcome> {
+  async act(action: Action, retried = false): Promise<ActOutcome> {
     if (this.mode === 'local') return this.actLocal(action);
     if (this.mode !== 'online') return { ok: false, error: 'A ligar ao servidor…' };
+    // outra ação com sorte ainda a caminho: espera um pouco em vez de recusar o toque
+    for (let i = 0; this.busy && i < 30; i++) await new Promise((r) => setTimeout(r, 100));
     if (this.busy) return { ok: false, error: 'Aguarde…' };
 
     const t = this.session.elapsedMs;
@@ -163,6 +165,11 @@ export class GameController {
       const res = await callGame({ op: 'action', action, t, seed: this.seed });
       this.setLost(false);
       this.adopt(res);
+      // o relógio do servidor pode estar um instante atrás do da tela: tenta o objetivo de novo
+      if (res.error && action.type === 'claimGoal' && !retried) {
+        await new Promise((r) => setTimeout(r, 1500));
+        return this.act(action, true);
+      }
       if (res.error) return { ok: false, error: res.error };
       return { ok: true, result: res.result ?? optimistic ?? { type: 'ok' } };
     } catch {

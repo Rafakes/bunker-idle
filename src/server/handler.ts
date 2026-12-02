@@ -417,7 +417,7 @@ function contribution(st: GameState) {
     b.tick(0.1);
     for (const e of b.drainEvents()) {
       if (e.type === 'damage' && e.target === 'zombie' && typeof e.from === 'number' && out[e.from]) out[e.from].dmg += e.amount;
-      if (e.type === 'heal' && out[e.index]) out[e.index].heal += e.amount;
+      if (e.type === 'heal' && typeof e.from === 'number' && out[e.from]) out[e.from].heal += e.amount; // quem curou
       if (e.type === 'waveCleared') b.setWave(probe.zone, probe.wave);
     }
   }
@@ -427,7 +427,7 @@ function contribution(st: GameState) {
 function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
-  if (r.type === 'dismantle') return { gold: r.gold };
+  if (r.type === 'dismantle') return { gold: r.gold, count: r.count ?? 1 };
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };
   if (r.type === 'evacuate') return { medals: r.medals };

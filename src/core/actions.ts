@@ -7,7 +7,7 @@ import { moveInTeam, sortFormation } from './formation';
 import { claimGoal, GoalError, type GoalReward } from './goals';
 import type { ItemSlot } from '../data/types';
 import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
-import { autoEquip, dismantle, equip, findItem, SLOTS, unequip } from './items';
+import { autoEquip, dismantle, equip, extraItems, findItem, SLOTS, unequip } from './items';
 import type { Rng } from './rng';
 import { challengeBoss, heroDef, toggleTeamMember, trainHero, atLevelCap, type GameState } from './state';
 import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
@@ -33,6 +33,7 @@ export type Action =
   | { type: 'evacuate' }
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
+  | { type: 'dismantleExtras' }
   | { type: 'train'; heroId: string }
   | { type: 'equip'; heroId: string; uid: string }
   | { type: 'unequip'; heroId: string; slot: ItemSlot }
@@ -53,12 +54,12 @@ export type ActionResult =
   | { type: 'goal'; reward: GoalReward }
   | { type: 'heroChest'; result: HeroChestResult }
   | { type: 'recipeChest'; result: RecipeChestResult }
-  | { type: 'dismantle'; gold: number; materials: Record<string, number> }
+  | { type: 'dismantle'; gold: number; materials: Record<string, number>; count?: number }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
 
 /** Ações que usam sorte: o navegador espera pelo servidor para saber o resultado. */
-export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
+export const RNG_ACTIONS = new Set<Action['type']>(['synth', 'enhance', 'dismantle', 'dismantleExtras', 'bunker', 'openChest', 'openHeroChest', 'openRecipeChest', 'openStarterChest']);
 
 /** Ações que mudam o combate (equipe, nível, itens equipados, onda). */
 export const BATTLE_ACTIONS = new Set<Action['type']>(['train', 'equip', 'unequip', 'autoEquip', 'toggleTeam', 'moveHero', 'autoFormation', 'challengeBoss', 'promote', 'build', 'evacuate', 'openStarterChest', 'openHeroChest']);
@@ -95,6 +96,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'refine', id: str('id') };
     case 'dismantle':
       return { type: 'dismantle', uid: str('uid') };
+    case 'dismantleExtras':
+      return { type: 'dismantleExtras' };
     case 'train':
       return { type: 'train', heroId: str('heroId') };
     case 'promote':
@@ -185,6 +188,19 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
       state.gold += r.gold;
       for (const [id, n] of Object.entries(r.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
       return { type: 'dismantle', ...r };
+    }
+    case 'dismantleExtras': {
+      const extras = extraItems(state);
+      if (!extras.length) fail('Nenhuma sobra para desmontar');
+      const total = { gold: 0, materials: {} as Record<string, number> };
+      for (const it of extras) {
+        const r = dismantle(state, it.uid, rng)!;
+        total.gold += r.gold;
+        for (const [id, n] of Object.entries(r.materials)) total.materials[id] = (total.materials[id] ?? 0) + n;
+      }
+      state.gold += total.gold;
+      for (const [id, n] of Object.entries(total.materials)) state.materials[id] = (state.materials[id] ?? 0) + n;
+      return { type: 'dismantle', ...total, count: extras.length };
     }
     case 'train':
       hero(action.heroId);
