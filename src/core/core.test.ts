@@ -172,6 +172,16 @@ describe('itens (Fase 2)', () => {
     expect(s.equipment[s.teamIds[1]].arma).toBe('fraca');
   });
 
+  it('Melhores itens pega os itens de quem está no banco', () => {
+    const s = newGame();
+    s.teamIds = ['bruno'];
+    s.items.push(sword('forte', 30));
+    equip(s, 'lia', 'forte'); // Lia no banco segura a melhor arma
+    autoEquip(s, s.teamIds);
+    expect(s.equipment.bruno.arma).toBe('forte');
+    expect(s.equipment.lia?.arma).toBeUndefined();
+  });
+
   it('não desmonta item equipado', () => {
     const s = newGame();
     s.items.push(sword('a', 5), sword('b', 5));

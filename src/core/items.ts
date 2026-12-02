@@ -79,9 +79,12 @@ export function unequip(inv: Inventory, heroId: string, slot: ItemSlot) {
   if (inv.equipment[heroId]) delete inv.equipment[heroId][slot];
 }
 
-/** Equipa o melhor item livre de cada slot em cada herói (ordem da equipe). */
+/**
+ * Equipa o melhor item de cada slot em cada herói da equipe (na ordem dela).
+ * Heróis no banco não lutam, então os itens deles também entram na escolha.
+ */
 export function autoEquip(inv: Inventory, heroIds: string[]) {
-  for (const heroId of heroIds) for (const slot of SLOTS) unequip(inv, heroId, slot);
+  for (const heroId of Object.keys(inv.equipment)) for (const slot of SLOTS) unequip(inv, heroId, slot);
   for (const slot of SLOTS) {
     const free = inv.items
       .filter((i) => i.slot === slot && !equippedBy(inv, i.uid))
