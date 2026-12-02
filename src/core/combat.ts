@@ -93,6 +93,8 @@ export interface BattleOptions {
   script?: number[];
   /** Modo Bunker: sem reviver — se a equipe cair, acabou. */
   noRevive?: boolean;
+  /** Modo Bunker: fração da vida que os heróis vivos recuperam entre salas. */
+  roomHeal?: number;
   /** Chance de zumbi anômalo (a Base/Rádio aumenta). */
   anomalousChance?: number;
 }
@@ -153,6 +155,7 @@ export class Battle {
   anomalousChance: number;
   private script?: number[];
   private noRevive: boolean;
+  private roomHeal: number;
   private accMs = 0;
   private nextId = 1;
   private rng: Rng;
@@ -161,6 +164,7 @@ export class Battle {
     this.rng = opts.rng;
     this.script = opts.script ? [...opts.script] : undefined;
     this.noRevive = !!opts.noRevive;
+    this.roomHeal = opts.roomHeal ?? 0;
     this.anomalousChance = opts.anomalousChance ?? C.anomalousChance;
     this.zone = opts.zone;
     this.wave = opts.wave;
@@ -273,6 +277,7 @@ export class Battle {
           this.outcome = 'cleared';
         } else {
           this.room++;
+          if (this.roomHeal > 0) for (const h of this.aliveHeroes()) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * this.roomHeal);
           this.wave = next;
           this.spawnWave();
         }

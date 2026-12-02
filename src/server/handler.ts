@@ -19,6 +19,7 @@ import { currentGoal } from '../core/goals';
 import { canEnterBunker, trainCost, atLevelCap } from '../core/state';
 import { promoteInfo, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost } from '../core/camp';
+import { hasBunkerPower } from '../core/bunker';
 import { checkCraft } from '../core/synthesis';
 import { RECIPES } from '../data/recipes';
 import { ensureDaily, todayKey } from '../core/progress';
@@ -384,6 +385,7 @@ function missed(st: GameState, now = Date.now()) {
     freeSlots: Math.max(0, Math.min(teamSize(st), st.recruited.length) - team.length),
     farming: st.farmMode,
     canBunker: canEnterBunker(st, now),
+    bunkerPowerOk: hasBunkerPower(st),
   };
 }
 

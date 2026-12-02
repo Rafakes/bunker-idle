@@ -459,3 +459,22 @@ button, .pill, .power, .stat-row b, .mat-tile b, .tier, .big-gains b, .lvl-row b
 .sheet-info h2 { font-family: var(--title); }
 .section-head h2 small { font-family: var(--px); font-weight: 700; }
 .sheet-actions button { white-space: nowrap; font-size: 13px; padding: 9px 4px; }
+
+/* Pontos de poder (PP) */
+.pp { display: inline-flex; align-items: center; gap: 2px; font-family: var(--px); color: #ffd84a; white-space: nowrap; }
+.pp i { font-style: normal; font-size: .8em; color: #c9a93a; margin-left: 2px; }
+.hero-tile .pp { font-size: 13px; }
+.slot-big small .pp { font-size: 11px; }
+.group-pp { margin-left: auto; margin-right: 8px; font-size: 18px; }
+.sheet-pp { display: flex; align-items: center; gap: 6px; font-size: 16px; }
+.sheet-pp small { font-size: 11px; }
+.pp-need { background: #1d1a28; border: 1px solid #3a3550; border-radius: 10px; padding: 8px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-need.ok { border-color: #3f7a4a; }
+.pp-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+.pp-row .pp { font-size: 15px; }
+.pp-bar { height: 8px; background: #2a2638; border-radius: 4px; overflow: hidden; }
+.pp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #c94a4a, #ffd84a); }
+.pp-need.ok .pp-bar i { background: linear-gradient(90deg, #3f9a5a, #8be08a); }
+.pp-need small { color: var(--muted); font-size: 12px; }
+.pp-tag { font-style: normal; font-size: .75em; color: #c9a93a; margin-left: 2px; }
+.slot-big small .pp i { display: none; }

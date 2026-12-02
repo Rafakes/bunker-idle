@@ -5,11 +5,11 @@ import { chestIcon, icon, materialIcon, RARITY_TINT, slotIcon, TIER_TINT } from 
 import { HEROES } from '../data/heroes';
 import { FAMILIES, MATERIALS, materialById } from '../data/materials';
 import type { ItemSlot, Rarity } from '../data/types';
-import { BUNKER_TYPES, BUNKER_ZONE_OFFSET, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
+import { BUNKER_TYPES, bunkerPowerNeeded, bunkerZone, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
 import { heroStats } from '../core/combat';
 import type { Action, ActionResult } from '../core/actions';
 import { equippedBy, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
-import { atLevelCap, heroDef, heroMult, todayKey, trainCost, type GameState } from '../core/state';
+import { atLevelCap, groupPower, heroDef, heroMult, heroPower, todayKey, trainCost, type GameState } from '../core/state';
 import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
 import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
@@ -58,6 +58,8 @@ const EL_NAME: Record<string, string> = { fogo: 'Fogo', gelo: 'Gelo', toxico: 'T
 const FIND: Record<string, string> = { mecanico: 'Metal', costureiro: 'Tecido', farmaceutico: 'Químicos', eletricista: 'Eletrônica', ocultista: 'Essência', saqueador: 'Ouro' };
 
 const coin = (n: number, size = 14) => `${icon('coin', size)}${fmt(n)}`;
+/** Pontos de poder: ⚡ 1.234 PP */
+const pp = (n: number, size = 12) => `<span class="pp">${icon('bolt', size)}${n.toLocaleString('pt-BR')}<i>PP</i></span>`;
 const stars = (rank: number, size = 'sm') =>
   `<span class="stars ${size}">${'★'.repeat(rank)}<span>${'★'.repeat(MAX_RANK - rank)}</span></span>`;
 const tierTint = (r: Recipe) => (r.basic ? TIER_TINT[1] : TIER_TINT[r.tier]);
@@ -78,7 +80,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
     if (!h) return `<div class="slot-big empty"><b>+</b><small>Vaga</small></div>`;
     return `<button class="slot-big r-${h.rarity} ${i === 0 ? 'front' : ''}" data-hero="${h.id}">
       <i class="pos">${i + 1}</i><i class="role">${ROLE[h.heroClass].icon}</i>
-      <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="44" height="46"><small>${ROLE[h.heroClass].short}</small></button>`;
+      <img class="portrait" src="${heroPortrait(h.id)}" alt="" width="44" height="46"><small>${pp(heroPower(state, h.id), 10)}</small></button>`;
   }).reverse().join('');
   const team = state.teamIds.map((id) => heroDef(id)!).filter(Boolean);
   const front = team[0];
@@ -108,6 +110,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
         <div class="glow g-${h.rarity}"><img class="portrait" src="${heroPortrait(h.id)}" alt="" width="56" height="60"></div>
         <b>${h.name}</b>
         <small>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short} · Nv ${p.level} · ${ELEMENT_ICON[h.element]}</small>
+        ${pp(heroPower(state, h.id))}
         ${rank ? stars(rank) : ''}
         <div class="xp"><i style="width:${xpPct}%"></i></div>
       </button>`;
@@ -117,6 +120,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   el.innerHTML = `
     <div class="section-head">
       <h2>${icon('team', 20)} Equipe <small>${state.teamIds.length}/${slots}</small></h2>
+      <span class="group-pp" title="Pontos de poder da equipe">${pp(groupPower(state), 16)}</span>
       <button id="auto-equip" class="gold small-btn" ${state.items.length ? '' : 'disabled'}>✨ Melhores itens</button>
     </div>
     <div class="front-label"><span>⬅ Trás</span><span>Frente ➜ 🧟</span></div>
@@ -167,6 +171,7 @@ export function openHero(ctx: PanelCtx, heroId: string) {
          <h2>${tierBadge(h.rarity, true)} ${h.name}</h2>
          <small>${ROLE[h.heroClass].icon} ${CLASS_LABEL[h.heroClass]} · ${ELEMENT_ICON[h.element]} ${EL_NAME[h.element]}</small>
          ${rank ? stars(rank, 'md') : ''}${frags ? ` <i class="frags">🧩 ${frags}</i>` : ''}
+         <div class="sheet-pp">${pp(heroPower(state, h.id), 14)} <small>nível + itens + ★ aumentam</small></div>
        </div>
      </div>
      <div class="skill-box">
@@ -587,19 +592,29 @@ function renderBunker(el: HTMLElement, { state, startBunker, bunkerRunning }: Pa
   const free = state.lastBunkerDay !== todayKey();
   const running = bunkerRunning();
   const entry = free ? 'Grátis' : state.bunkerKeys > 0 ? `${icon('key', 14)} 1` : null;
+  const zone = bunkerZone(state);
+  const need = bunkerPowerNeeded(zone);
+  const have = groupPower(state);
+  const strong = have >= need;
+  const pct = Math.min(100, Math.round((have / need) * 100));
   el.innerHTML = `
     <div class="entry-row">
       <span class="pill ${free ? 'ok' : ''}">${free ? '✅ Entrada grátis hoje' : '⏳ Grátis usada'}</span>
       <span class="pill">${icon('key', 16)} ${state.bunkerKeys}/${BALANCE.bunkerKey.maxStored}</span>
     </div>
-    <p class="hint">${TOTAL_ROOMS - 1} salas + chefe · zumbis da zona ${state.zone + BUNKER_ZONE_OFFSET} · a vida não recupera. Mais longe = baú melhor.</p>
+    <div class="pp-need ${strong ? 'ok' : ''}">
+      <div class="pp-row"><span>Precisa ${pp(need, 14)}</span><span>Sua equipe ${pp(have, 14)}</span></div>
+      <div class="pp-bar"><i style="width:${pct}%"></i></div>
+      <small>${strong ? '✅ Equipe forte o bastante para concluir.' : `🔒 Faltam <b>${(need - have).toLocaleString('pt-BR')} PP</b> — treine, equipe itens ou promova ★.`}</small>
+    </div>
+    <p class="hint">${TOTAL_ROOMS - 1} salas + chefe · zumbis da zona ${zone} · entre salas recupera 30% da vida. Mais longe = baú melhor.</p>
     <div class="bunker-list">${BUNKER_TYPES.map((t) => {
       const open = isUnlocked(state, t);
       return `<div class="bunker-card ${open ? '' : 'locked'}" style="background-image:linear-gradient(90deg,#14121cee 30%,#14121c66),url(${bunkerArt})">
         <span class="b-big">${t.icon}</span>
         <div class="b-text"><b>${t.name}</b><small>${t.focus}</small></div>
         ${open
-          ? `<button class="gold" data-bunker="${t.id}" ${entry && !running ? '' : 'disabled'}>${running ? 'Em curso…' : entry ? `Entrar · ${entry}` : 'Sem entradas'}</button>`
+          ? `<button class="gold" data-bunker="${t.id}" ${entry && strong && !running ? '' : 'disabled'}>${running ? 'Em curso…' : !strong ? `${icon('lock', 14)} PP baixo` : entry ? `Entrar · ${entry}` : 'Sem entradas'}</button>`
           : `<button disabled>${icon('lock', 14)} Zona ${t.unlockZone}</button>`}
       </div>`;
     }).join('')}</div>

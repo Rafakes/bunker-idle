@@ -3,7 +3,7 @@ import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
 import { Battle } from './combat';
 import { tierForZone } from './drops';
 import { createRng, type Rng } from './rng';
-import { canEnterBunker, grantBlueprint, teamWithLevels, todayKey, type GameState } from './state';
+import { canEnterBunker, grantBlueprint, groupPower, teamWithLevels, todayKey, type GameState } from './state';
 import { rollItem } from './synthesis';
 import { recipeFor } from '../data/recipes';
 import { BALANCE } from '../data/balance';
@@ -34,9 +34,25 @@ export const bunkerType = (id: BunkerTypeId) => BUNKER_TYPES.find((b) => b.id ==
 /** Ondas usadas em cada sala: 5 salas cada vez mais duras + chefe. */
 export const ROOM_WAVES = [2, 4, 6, 8, 9, 10];
 export const TOTAL_ROOMS = ROOM_WAVES.length;
-/** O Bunker é 3 zonas mais difícil que a zona atual (no início limpa tudo; depois pede itens). */
-export const BUNKER_ZONE_OFFSET = 3;
+/**
+ * O Bunker usa zumbis 2 zonas abaixo da atual: 6 salas seguidas sem reviver são bem mais duras que farmar,
+ * e assim quem está travado numa zona ainda consegue o PP mínimo (ver bunkerPowerNeeded).
+ */
+export const BUNKER_ZONE_OFFSET = -2;
 const MAX_SECONDS = 6 * 60;
+/** Entre salas, quem está de pé recupera esta fração da vida. */
+export const BUNKER_ROOM_HEAL = 0.3;
+
+export const bunkerZone = (state: GameState) => Math.max(1, state.zone + BUNKER_ZONE_OFFSET);
+
+/** PP que a equipe precisa para concluir o Bunker desta zona (arredondado a 50). */
+export function bunkerPowerNeeded(zone: number) {
+  const { base, growth } = BALANCE.bunkerPower;
+  return Math.round((base * growth ** zone) / 50) * 50;
+}
+
+/** A equipe tem PP para entrar? */
+export const hasBunkerPower = (state: GameState) => groupPower(state) >= bunkerPowerNeeded(bunkerZone(state));
 
 export type { ChestTier } from '../data/types';
 import type { ChestTier } from '../data/types';
@@ -65,13 +81,14 @@ export function isUnlocked(state: GameState, type: BunkerType) {
 }
 
 /** Cria a luta do Bunker. Mesmo seed → mesma luta (usado no cálculo e na reprodução). */
-export function createBunkerBattle(state: GameState, seed: number, zone: number) {
+export function createBunkerBattle(state: GameState, seed: number, zone: number, roomHeal = BUNKER_ROOM_HEAL) {
   return new Battle({
     team: teamWithLevels(state),
     zone,
     wave: ROOM_WAVES[0],
     script: ROOM_WAVES.slice(1),
     noRevive: true,
+    roomHeal,
     rng: createRng(seed),
   });
 }
@@ -82,7 +99,7 @@ export function chestFor(rooms: number): ChestTier {
 
 export function rollBunkerRewards(type: BunkerType, zone: number, rooms: number, rng: Rng): BunkerRewards {
   const full = rooms >= TOTAL_ROOMS;
-  const tier = Math.min(4, tierForZone(zone) + (full ? 1 : 0)) as Tier;
+  const tier = tierForZone(zone) as Tier; // mesmo tier da zona (o Bunker agora usa a zona atual)
   const materials: Record<string, number> = {};
   const count = rooms * 2 + (full ? 4 : 0);
   for (let i = 0; i < count; i++) {
@@ -102,7 +119,7 @@ export function rollBunkerRewards(type: BunkerType, zone: number, rooms: number,
 
 /** Calcula o Bunker inteiro de uma vez (o servidor fará exatamente isto). */
 export function simulateBunker(state: GameState, typeId: BunkerTypeId, seed: number): BunkerResult {
-  const zone = state.zone + BUNKER_ZONE_OFFSET;
+  const zone = bunkerZone(state);
   const battle = createBunkerBattle(state, seed, zone);
   while (!battle.finished && battle.elapsed < MAX_SECONDS) battle.tick(1);
   battle.drainEvents();
@@ -117,6 +134,9 @@ export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, no
   const type = bunkerType(typeId);
   if (!isUnlocked(state, type)) throw new Error(`Desbloqueia na zona ${type.unlockZone}`);
   if (!canEnterBunker(state, now)) throw new Error('Sem entradas no Bunker hoje');
+  const need = bunkerPowerNeeded(bunkerZone(state));
+  const have = groupPower(state);
+  if (have < need) throw new Error(`Precisa de ${need.toLocaleString('pt-BR')} PP (equipe tem ${have.toLocaleString('pt-BR')})`);
 
   const today = todayKey(new Date(now));
   if (state.lastBunkerDay === today) state.bunkerKeys -= 1;
@@ -131,6 +151,6 @@ export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, no
   // Planta: garantida no baú de ouro, às vezes no de ferro
   const bpRng = createRng(result.seed ^ 0x27d4eb2d);
   const bpChance = r.chest === 'ouro' ? BALANCE.blueprint.bunkerOuro : r.chest === 'ferro' ? BALANCE.blueprint.bunkerFerro : 0;
-  r.blueprint = bpRng() < bpChance ? grantBlueprint(state, Math.min(4, tierForZone(result.zone) + 1) as Tier, bpRng) : null;
+  r.blueprint = bpRng() < bpChance ? grantBlueprint(state, tierForZone(result.zone) as Tier, bpRng) : null;
   return result;
 }

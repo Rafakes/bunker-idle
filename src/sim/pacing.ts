@@ -6,12 +6,12 @@
  *  - recolhe objetivos; abre baús; desafia o chefe 60 s depois de cair para o farm;
  *  - fabrica o melhor item conhecido de cada tipo quando melhora o equipado;
  *  - promove ★ quando pode; treina o herói mais fraco; constrói Arsenal/Enfermaria com o que sobra;
- *  - entra no Bunker 1× por dia de jogo.
+ *  - entra no Bunker a cada 2 h de jogo ativo (≈ 1 dia real de quem joga 2 h/dia), se tiver o PP.
  */
 import { ActionError, type Action } from '../core/actions';
 import { GameSession } from '../core/session';
 import { createRng } from '../core/rng';
-import { newGame, trainCost, atLevelCap } from '../core/state';
+import { newGame, trainCost, atLevelCap, type GameState } from '../core/state';
 import { RECIPES } from '../data/recipes';
 import { HEROES } from '../data/heroes';
 import { baseRank, promoteInfo, teamSize } from '../core/roster';
@@ -63,7 +63,9 @@ export interface PacingResult {
   longestStall: { zone: number; minutes: number };
 }
 
-export function simulatePacing(profile: Profile, hours: number, seed = 7): PacingResult {
+const BUNKER_EVERY_MS = 2 * 3600_000;
+
+export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?: (st: GameState, minutes: number) => void): PacingResult {
   const session = new GameSession(newGame(), seed);
   const rng = createRng(seed * 31 + 1);
   const s = () => session.state;
@@ -117,6 +119,7 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7): Pacin
       if (id) recruit(id);
     }
 
+    if (probe && t % 60_000 === 0) probe(st, t / 60000);
     while (act({ type: 'claimGoal' }));
 
     if (st.farmMode) {
@@ -135,8 +138,8 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7): Pacin
     // vagas novas na equipe
     for (const id of st.recruited) if (st.teamIds.length < teamSize(st) && !st.teamIds.includes(id)) act({ type: 'toggleTeam', heroId: id });
 
-    // Bunker 1× por dia de jogo
-    const day = Math.floor(t / 86_400_000);
+    // Bunker: 1 entrada grátis por dia; quem joga ~2 h ativas por dia ganha uma a cada 2 h de jogo
+    const day = Math.floor(t / BUNKER_EVERY_MS);
     if (day !== lastBunkerDay && act({ type: 'bunker', typeId: 'militar' })) {
       lastBunkerDay = day;
       act({ type: 'autoEquip' });

@@ -38,7 +38,7 @@ export const GOALS: Goal[] = [
   { text: 'Chegue à zona 3 — tem um baú de herói lá!', hint: 'Treine e equipe para ficar mais forte.', tab: 'team', done: (s) => s.maxZone >= 3, reward: { gold: 400 } },
   { text: 'Abra o baú de herói 🧑‍🚀', hint: 'Aba Baús — o novo herói entra na equipe.', tab: 'daily', done: (s) => s.recruited.length >= 2, reward: { gold: 400 } },
   { text: 'Recolha uma missão diária', hint: 'Na aba Baús estão as 3 missões do dia.', tab: 'daily', done: (s) => !!s.daily?.missions.some((m) => m.claimed), reward: { chest: 'ferro' } },
-  { text: 'Entre no Bunker Militar', hint: '1 entrada grátis por dia — dá itens e materiais.', tab: 'bunker', done: (s) => s.lastBunkerDay !== null, reward: { gold: 800 } },
+  { text: 'Entre no Bunker Militar', hint: '1 entrada grátis por dia (precisa do PP mínimo) — dá itens e materiais.', tab: 'bunker', done: (s) => s.lastBunkerDay !== null, reward: { gold: 800 } },
   { text: 'Chegue à zona 5', hint: 'Mais heróis e itens = mais ⚡.', tab: 'team', done: (s) => s.maxZone >= 5, reward: { gold: 1500, recipeChests: 1 } },
   { text: 'Chegue à zona 7', hint: 'Lá tem outro baú de herói.', tab: 'team', done: (s) => s.maxZone >= 7, reward: { gold: 2500 } },
   { text: 'Chegue à zona 10 — libera 5 vagas na equipe', hint: 'Use os baús de receitas para itens melhores.', tab: 'synth', done: (s) => s.maxZone >= 10, reward: { heroChests: 1 } },

@@ -211,7 +211,8 @@ describe('itens (Fase 2)', () => {
   });
 });
 
-import { createBunkerBattle, enterBunker, simulateBunker } from './bunker';
+import { bunkerPowerNeeded, bunkerZone, createBunkerBattle, enterBunker, simulateBunker } from './bunker';
+import { groupPower, heroPower } from './state';
 
 describe('bunker (Fase 3)', () => {
   it('mesmo seed → mesmo resultado, e a reprodução visual bate certo', () => {
@@ -241,6 +242,35 @@ describe('bunker (Fase 3)', () => {
 
   it('bunker bloqueado até a zona certa', () => {
     expect(() => enterBunker(newGame(), 'central', createRng(1))).toThrow();
+  });
+
+  it('sem o PP mínimo não entra (e não gasta a entrada)', () => {
+    const s = newGame();
+    s.zone = 15;
+    expect(groupPower(s)).toBeLessThan(bunkerPowerNeeded(bunkerZone(s)));
+    expect(() => enterBunker(s, 'militar', createRng(1))).toThrow(/PP/);
+    expect(s.lastBunkerDay).toBeNull();
+  });
+
+  it('PP da equipe é a soma do PP de cada herói, e itens/nível aumentam', () => {
+    const s = newGame();
+    expect(groupPower(s)).toBe(s.teamIds.reduce((t, id) => t + heroPower(s, id), 0));
+    const id = s.teamIds[0];
+    const before = heroPower(s, id);
+    s.heroes[id].level += 5;
+    expect(heroPower(s, id)).toBeGreaterThan(before);
+  });
+
+  it('com o PP mínimo a equipe costuma concluir o Bunker', () => {
+    let full = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = newGame();
+      s.zone = 8;
+      // sobe a equipe até ter o PP pedido
+      while (groupPower(s) < bunkerPowerNeeded(bunkerZone(s))) for (const id of s.teamIds) s.heroes[id].level++;
+      if (simulateBunker(s, 'militar', seed).roomsCleared === 6) full++;
+    }
+    expect(full).toBeGreaterThanOrEqual(7);
   });
 
   it('limpar tudo dá baú de ouro com 2 itens', () => {

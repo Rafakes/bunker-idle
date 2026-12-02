@@ -14,6 +14,8 @@ export const BALANCE = {
 
   // Meta: ~1 chave por semana (2h ativo + 8h offline por dia). Ver scripts/simulate-keys.ts
   bunkerKey: { common: 0.000004, boss: 0.00008, anomalous: 0.0002, maxStored: 3 },
+  /** PP mínimo para entrar no Bunker da zona z: base × growth^z (com isto a equipe limpa ~90% das vezes). */
+  bunkerPower: { base: 520, growth: 1.3 },
   bunkerFreePerDay: 1,
 
   offlineMaxHours: 8,

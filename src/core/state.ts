@@ -8,7 +8,7 @@ import type { HeroDef, Item, ItemSlot, Tier } from '../data/types';
 import { RECIPES, STARTING_RECIPES } from '../data/recipes';
 import { addChest, emptyChests, track, type Chests, type Daily } from './progress';
 import type { ChestTier } from '../data/types';
-import { Battle, type TeamMember } from './combat';
+import { Battle, teamPower, type TeamMember } from './combat';
 import { heroBonus } from './items';
 import { rollKill, type DropHero, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
@@ -111,6 +111,16 @@ export function teamDefs(state: GameState): HeroDef[] {
 export function teamWithLevels(state: GameState): TeamMember[] {
   return teamDefs(state).map((def) => ({ def, level: state.heroes[def.id]?.level ?? 1, bonus: heroBonus(state, def.id), mult: heroMult(state, def) }));
 }
+
+/** Pontos de poder (PP) de um herói: nível, itens, ★ e Base. Serve também para heróis na reserva. */
+export function heroPower(state: GameState, id: string) {
+  const def = HEROES.find((h) => h.id === id);
+  if (!def) return 0;
+  return teamPower([{ def, level: state.heroes[id]?.level ?? 1, bonus: heroBonus(state, id), mult: heroMult(state, def) }]);
+}
+
+/** PP da equipe que luta (soma do PP de cada herói, para bater com o que aparece em cada um). */
+export const groupPower = (state: GameState) => state.teamIds.reduce((t, id) => t + heroPower(state, id), 0);
 
 /** Multiplicador de ataque/vida de um herói: ★ de promoção × Base. */
 export function heroMult(state: GameState, def: HeroDef) {
