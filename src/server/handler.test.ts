@@ -85,6 +85,16 @@ describe('servidor', () => {
     expect(c.response.error).toBeTruthy();
   });
 
+  it('regista o custo das ações (ouro gasto ao treinar)', () => {
+    const a = handleRequest(null, { op: 'sync', localState: { ...strongState(), gold: 500_000 } }, T0, rand);
+    const hero = a.row.state.teamIds[0];
+    const b = handleRequest(a.row, { op: 'action', action: { type: 'train', heroId: hero } }, T0 + 1000, rand);
+    expect(b.response.error).toBeUndefined();
+    const log = b.logs.find((l) => l.kind === 'action:train')!;
+    expect(log.payload.heroId).toBe(hero);
+    expect(Number(log.payload.goldDelta)).toBeLessThan(0);
+  });
+
   it('tempo fora conta como offline e recomeça a janela', () => {
     const a = handleRequest(null, { op: 'sync', localState: strongState() }, T0, rand);
     const later = T0 + 3 * 3600 * 1000;
@@ -107,6 +117,10 @@ describe('servidor', () => {
     expect(zones.length).toBeGreaterThan(0);
     expect(zones[0].payload.zone).toBe(4); // importou na zona 3
     expect(Number(zones.at(-1)!.payload.activeMin)).toBeLessThanOrEqual(8);
+    const snap = zones[0].payload.snap as { gold: number; team: { id: string; dmg: number }[]; power: number };
+    expect(snap.power).toBeGreaterThan(0);
+    expect(snap.team.length).toBeGreaterThan(0);
+    expect(snap.team.some((h) => h.dmg > 0)).toBe(true);
     const back = handleRequest(r.row, { op: 'sync' }, T0 + 3 * 3600_000, rand);
     const session = back.logs.find((l) => l.kind === 'session')!;
     expect(session.payload.minutes).toBe(8);

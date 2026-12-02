@@ -11,7 +11,10 @@
 import { ActionError, parseAction, recordingRng, type ActionResult } from '../core/actions';
 import { SLOTS } from '../core/items';
 import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
-import { migrate, newGame, offlineProgress, SAVE_VERSION, type GameState } from '../core/state';
+import { createBattle, migrate, newGame, offlineProgress, SAVE_VERSION, teamWithLevels, type GameState } from '../core/state';
+import { teamPower } from '../core/combat';
+import { createRng } from '../core/rng';
+import { heroBonus } from '../core/items';
 import { ensureDaily, todayKey } from '../core/progress';
 import { HEROES } from '../data/heroes';
 import { baseRank } from '../core/roster';
@@ -195,7 +198,7 @@ export function handleRequest(
     // a sessão anterior acabou no último sinal de vida; começa uma nova
     const lastSession = Math.max(0, row.last_tick - (row.session_start ?? row.last_tick));
     row.active_ms = (row.active_ms ?? 0) + lastSession;
-    logs.push({ kind: 'session', payload: { minutes: Math.round(lastSession / 6000) / 10, zone: session.state.maxZone, awayMin: Math.round((now - row.last_tick) / 60000) } });
+    logs.push({ kind: 'session', payload: { minutes: Math.round(lastSession / 6000) / 10, zone: session.state.maxZone, awayMin: Math.round((now - row.last_tick) / 60000), snap: snapshot(session.state) } });
     row.session_start = now;
   }
 
@@ -226,11 +229,14 @@ export function handleRequest(
       const replayed = GameSession.replay(row.window_state!, row.battle_seed, row.window_actions, t);
       const { rng, rolls } = recordingRng(random);
       const entry: LoggedAction = { t, at: now, action, rolls };
+      const goldBefore = replayed.state.gold;
       result = replayed.apply(entry, rng);
+      const goldDelta = replayed.state.gold - goldBefore;
+      const after = replayed.state;
       replayed.advanceTo(Math.max(t, nowMs));
       session = replayed;
       row.window_actions = [...row.window_actions, entry];
-      logs.push({ kind: `action:${action.type}`, payload: summarize(result) });
+      logs.push({ kind: `action:${action.type}`, payload: { ...summarize(result), ...actionArgs(action, after), goldDelta } });
     } catch (e) {
       if (!(e instanceof ActionError)) throw e;
       error = e.message;
@@ -249,6 +255,7 @@ export function handleRequest(
         team: st.teamIds.map((id) => `${id}:${HEROES.find((h) => h.id === id)?.rarity ?? '?'}:${st.heroes[id]?.level ?? 1}`),
         heroes: st.recruited.length,
         evacuations: st.prestige.evacuations,
+        snap: snapshot(st),
       },
     });
   }
@@ -274,6 +281,78 @@ export function handleRequest(
   };
 }
 
+/** O que a ação pediu (herói, construção, baú…) e o estado que interessa depois dela. */
+function actionArgs(a: ReturnType<typeof parseAction>, st: GameState): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if ('heroId' in a) {
+    out.heroId = a.heroId;
+    out.level = st.heroes[a.heroId]?.level;
+    out.rank = st.heroes[a.heroId]?.rank;
+  }
+  if (a.type === 'build') out.building = `${a.id}:${st.camp[a.id as keyof typeof st.camp] ?? 0}`;
+  if (a.type === 'synth') out.recipe = a.recipeId;
+  if (a.type === 'refine') out.material = a.id;
+  if (a.type === 'enhance') out.uid = a.uid;
+  return out;
+}
+
+/**
+ * Fotografia do jogador para análise de balanço: economia, heróis, itens e
+ * quanto cada herói da equipe contribui numa luta de 60 s na zona atual.
+ */
+export function snapshot(st: GameState) {
+  const members = teamWithLevels(st);
+  const share = contribution(st);
+  const items = st.items;
+  const rar: Record<string, number> = {};
+  for (const i of items) rar[i.rarity] = (rar[i.rarity] ?? 0) + 1;
+  const mats: Record<string, number> = {};
+  for (const [id, n] of Object.entries(st.materials)) if (n > 0) mats[`t${id.slice(-1)}`] = (mats[`t${id.slice(-1)}`] ?? 0) + n;
+  return {
+    gold: st.gold,
+    zone: st.zone,
+    wave: st.wave,
+    power: teamPower(members),
+    team: members.map((m, i) => ({
+      id: m.def.id,
+      tier: m.def.rarity,
+      lvl: m.level,
+      rank: st.heroes[m.def.id]?.rank ?? 0,
+      items: Object.keys(st.equipment[m.def.id] ?? {}).length,
+      bonus: heroBonus(st, m.def.id),
+      dmg: share[i]?.dmg ?? 0,
+      heal: share[i]?.heal ?? 0,
+    })),
+    bench: st.recruited.filter((id) => !st.teamIds.includes(id)).map((id) => `${id}:${st.heroes[id]?.level ?? 1}`),
+    items: { n: items.length, rar, best: Math.max(0, ...items.map((i) => i.level)), plus: Math.max(0, ...items.map((i) => i.plus ?? 0)) },
+    mats,
+    camp: st.camp,
+    stock: { ...st.chests, hero: st.heroChests, recipe: st.recipeChests, keys: st.bunkerKeys },
+    blueprints: st.blueprints.length,
+    fragments: Object.values(st.fragments).reduce((a, b) => a + b, 0),
+    pity: st.pity,
+    medals: st.prestige.medals,
+  };
+}
+
+/** Luta de teste de 60 s (seed fixo, onda normal) contando dano e cura de cada herói da equipe. */
+function contribution(st: GameState) {
+  if (!st.teamIds.length) return [];
+  const probe = structuredClone(st);
+  probe.wave = Math.min(probe.wave, BALANCE.wavesPerZone - 1);
+  const b = createBattle(probe, createRng(12345));
+  const out = probe.teamIds.map(() => ({ dmg: 0, heal: 0 }));
+  for (let s = 0; s < 600; s++) {
+    b.tick(0.1);
+    for (const e of b.drainEvents()) {
+      if (e.type === 'damage' && e.target === 'zombie' && typeof e.from === 'number' && out[e.from]) out[e.from].dmg += e.amount;
+      if (e.type === 'heal' && out[e.index]) out[e.index].heal += e.amount;
+      if (e.type === 'waveCleared') b.setWave(probe.zone, probe.wave);
+    }
+  }
+  return out.map((o) => ({ dmg: Math.round(o.dmg), heal: Math.round(o.heal) }));
+}
+
 function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
@@ -281,5 +360,9 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };
   if (r.type === 'evacuate') return { medals: r.medals };
+  if (r.type === 'heroChest') return { hero: r.result.heroId, isNew: r.result.isNew, fragments: r.result.fragments, tier: HEROES.find((h) => h.id === r.result.heroId)?.rarity };
+  if (r.type === 'recipeChest') return { blueprint: r.result.blueprint, consolation: !!r.result.consolation };
+  if (r.type === 'goal') return { reward: r.reward };
+  if (r.type === 'enhance') return { success: r.success, plus: r.plus };
   return {};
 }
