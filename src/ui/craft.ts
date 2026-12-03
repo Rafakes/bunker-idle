@@ -83,6 +83,8 @@ export interface EnhanceCtx {
   gold: () => number;
   have: (materialId: string) => number;
   run: () => Promise<ActionResult | null>;
+  /** se houver, o botão de baixo vira "Voltar" e chama isto */
+  onClose?: () => void;
 }
 
 /** Janela de aprimorar: mostra custo, chance e prévia; martela e mostra o resultado. */
@@ -113,8 +115,9 @@ export function openEnhance(ctx: EnhanceCtx) {
               <p class="muted">Se falhar, gasta o custo mas o item não perde nível.</p>
               <button class="gold wide" id="enh-go" ${canPay ? '' : 'disabled'}>🔨 ${itemName(item)} → +${info.plus + 1}</button>`
        }
-       <button data-close>Fechar</button>`,
+       ${ctx.onClose ? '<button id="enh-back">Voltar</button>' : '<button data-close>Fechar</button>'}`,
       (box) => {
+        box.querySelector('#enh-back')?.addEventListener('click', () => ctx.onClose!());
         box.querySelector('#enh-go')?.addEventListener('click', async (ev) => {
           const btn = ev.currentTarget as HTMLButtonElement;
           btn.disabled = true;

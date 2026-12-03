@@ -121,6 +121,13 @@ export function heroPower(state: GameState, id: string) {
   return teamPower([{ def, level: state.heroes[id]?.level ?? 1, bonus: heroBonus(state, id), mult: heroMult(state, def) }]);
 }
 
+/** PP depois de uma mudança hipotética (para mostrar "+X PP" antes de o jogador decidir). */
+export function powerIf(state: GameState, change: (s: GameState) => void, heroId?: string) {
+  const s = structuredClone(state);
+  change(s);
+  return heroId ? heroPower(s, heroId) : groupPower(s);
+}
+
 /** PP da equipe que luta (soma do PP de cada herói, para bater com o que aparece em cada um). */
 export const groupPower = (state: GameState) => state.teamIds.reduce((t, id) => t + heroPower(state, id), 0);
 

@@ -495,3 +495,13 @@ button, .pill, .power, .stat-row b, .mat-tile b, .tier, .big-gains b, .lvl-row b
 .fuse-items { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
 .fuse-items i { color: #8be08a; font-style: normal; }
 .fuse-card .warn { color: #ffb347; font-size: 12px; }
+
+/* Explicações: para que serve + ganho de PP */
+.why { background: #1d2a1f; border: 1px solid #2f5a37; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; line-height: 1.4; color: #cfe8d2; margin: 6px 0 10px; }
+.pp-gain { font-style: normal; color: #8be08a; font-weight: 700; font-size: .85em; margin-left: 4px; white-space: nowrap; }
+button.gold .pp-gain { color: #1f5a1f; background: #d8ffd0; border-radius: 6px; padding: 0 5px; }
+.cap-note { display: block; font-size: 10px; color: #ffd84a; margin-top: 2px; }
+.cap-banner { background: #2a2310; border: 1px solid #8a6d1c; color: #f5dfa0; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; margin: 6px 0; }
+.list.gains b { text-align: right; }
+@keyframes pulseGold { 0%, 100% { box-shadow: 0 0 0 0 #ffd84a66; } 50% { box-shadow: 0 0 0 6px #ffd84a00; } }
+button.pulse:not([disabled]) { animation: pulseGold 1.6s ease-in-out infinite; }

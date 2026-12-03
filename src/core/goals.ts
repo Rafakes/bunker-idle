@@ -5,6 +5,8 @@
 import { STARTING_RECIPES } from '../data/recipes';
 import type { ChestTier } from '../data/types';
 import { addChest } from './progress';
+import { HEROES } from '../data/heroes';
+import { baseRank } from './roster';
 import type { GameState } from './state';
 
 export type GoalTab = 'team' | 'synth' | 'bunker' | 'daily' | 'camp';
@@ -42,10 +44,12 @@ export const GOALS: Goal[] = [
   { text: 'Chegue à zona 5', hint: 'Mais heróis e itens = mais ⚡.', tab: 'team', done: (s) => s.maxZone >= 5, reward: { gold: 1500, recipeChests: 1 } },
   { text: 'Chegue à zona 7', hint: 'Lá tem outro baú de herói.', tab: 'team', done: (s) => s.maxZone >= 7, reward: { gold: 2500 } },
   { text: 'Chegue à zona 10 — libera 5 vagas na equipe', hint: 'Use os baús de receitas para itens melhores.', tab: 'synth', done: (s) => s.maxZone >= 10, reward: { heroChests: 1 } },
-  // novos no fim (os saves guardam o índice do objetivo, então só se acrescenta)
+  // depois da zona 10 (o save guarda o índice: mexer aqui só afeta quem ainda não chegou;
+  // 'Promova' entrou antes de 'Aprimore' em 03/12 porque a promoção travava jogadores na zona 15)
   { text: 'Equipe completa: 5 heróis lutando', hint: 'Heróis → toque num herói da reserva → Pôr na equipe.', tab: 'team', done: (s) => s.teamIds.length >= 5, reward: { recipeChests: 1 } },
   { text: 'Construa algo na Base 🏗️', hint: 'Base → Arsenal (+4% ataque) ou Enfermaria (+4% vida). Usa ouro e materiais.', tab: 'camp', done: (s) => Object.values(s.camp ?? {}).some((l) => l > 0), reward: { gold: 3000 } },
-  { text: 'Aprimore um item até +3', hint: 'Forja → Aprimorar. Comece pela arma do herói que mais bate.', tab: 'synth', done: (s) => s.items.some((i) => (i.plus ?? 0) >= 3), reward: { chest: 'ferro' } },
+  { text: 'Promova um herói ★', hint: 'Herói no nível máximo? Toque nele → ★ Promover: +20 níveis e +10% de força.', tab: 'team', done: (s) => HEROES.some((h) => (s.heroes[h.id]?.rank ?? 0) > baseRank(h)), reward: { gold: 5000 } },
+  { text: 'Aprimore um item até +3', hint: 'Toque num herói → no item equipado → ⬆️ Aprimorar. Comece pela arma de quem mais bate.', tab: 'synth', done: (s) => s.items.some((i) => (i.plus ?? 0) >= 3), reward: { chest: 'ferro' } },
   { text: 'Chegue à zona 12', hint: 'Base, aprimorar e ★ deixam a equipe mais forte.', tab: 'team', done: (s) => s.maxZone >= 12, reward: { gold: 8000 } },
   { text: 'Chegue à zona 15 — Central Elétrica', hint: 'Abre o último tipo de Bunker.', tab: 'bunker', done: (s) => s.maxZone >= 15, reward: { heroChests: 1 } },
 ];
