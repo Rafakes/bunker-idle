@@ -281,6 +281,28 @@ Decidido em 04/12: o jogo ganha uma meta clara, em 4 fases. Ordem: **1. Campanha
 - **3. Cidade:** a Base vira uma cidade em ruínas; prédios restaurados trazem sobreviventes e bônus (destino para ouro e materiais).
 - **4. Temporadas:** ranking de 2–4 semanas com prêmios cosméticos (quando houver mais jogadores).
 
+## 10e. Base que libera (save v5, dez/2026) ✅
+
+Pedido: a progressão tinha de ser **conquistada**. Antes tudo vinha livre (sem limite de ouro, itens ou materiais) e a Base só dava bônus.
+
+| Prédio | Libera | Trava por |
+|---|---|---|
+| 🏛️ QG (1–7) | até onde os outros prédios sobem | só sobe vencendo o **chefe de cada capítulo** (zonas 5, 10, 15…) |
+| 🔨 Oficina (1–5) | fabricar até T1–T4 · **Fundir** no Nv2 · aprimorar até +2×Nv | QG |
+| 🪖 Quartel (1–10) | vagas na equipe (3→5) · ★ máxima (Nv−1) | QG |
+| 📦 Armazém (1–8) | ouro 25k×3ⁿ · 100×2ⁿ por material · 15+5n itens · 6+n h offline | QG |
+| 📻 Rádio (0–10) | tipos de Bunker (Hospital Nv1, Laboratório Nv2, Central Nv3) | QG |
+| 🔫 Arsenal / 🏥 Enfermaria | +4% ataque / vida por nível | QG |
+
+- O que passa do Armazém **se perde**: o ouro, os materiais e os itens fracos sobrando, que viram ouro.
+- Material dos prédios: o tier de 2 zonas atrás; os tiers acima também servem (1 por 1), para nunca travar.
+- Cadeados 🔒 em todo lugar mostram o caminho, por exemplo "🔨 Oficina Nv3 · Precisa QG Nv3 — vença Rainha do Pântano (zona 10)".
+- Os objetivos ensinam QG → Oficina → Quartel → Rádio → Armazém.
+- Ritmo (simulador, 12h): normal z10 47min, z12 2,2h, z15 10,3h; azarado z15 8,1h; sortudo 6,2h. Alvos: z12 ≤4h, z15 ≤12h.
+- O bônus de chefe de capítulo (+30% vida) agora começa na zona 20.
+- Saves v5: todos recomeçaram do zero. Uma importação local zera a Base.
+- Servidor v25.
+
 ## 11. Métricas para acompanhar
 - Retenção D1 / D7 / D30
 - Tempo até o 1º chefe e até o 1º Bunker
