@@ -11,6 +11,7 @@
 - Os **materiais** que caem são usados na **Síntese**: você combina materiais e sai um **item aleatório**.
 - **Bunkers** são masmorras: **1 entrada grátis por dia**. A **Chave de Bunker** (drop super raro) dá entradas extra.
 - **Créditos** são a moeda premium e a moeda do **mercado entre jogadores**. Só são obtidos comprando ou no **Passe Iniciante (R$ 10)**.
+- **Objetivo:** atravessar **6 capítulos** e derrotar o **Paciente Zero** na zona 30 (ver 10d).
 
 ---
 
@@ -100,6 +101,7 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - Zonas mais avançadas → tiers mais altos.
 - **Elemento do zumbi** também marca o material (ex.: Essência *de Fogo*), usado para dar elemento ao item sintetizado.
 - 3 materiais de um tier podem ser **refinados** em 1 do tier seguinte (sumidouro de materiais).
+- **Vender sobras:** tudo acima de 50 de cada material vira ouro (T1 ≈ 4 · T4 ≈ 190 por unidade).
 
 ---
 
@@ -110,6 +112,7 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - A sorte decide só a **raridade** e o valor dentro de **faixas mostradas antes** (tabela por raridade).
 - **Catalisadores**: até 2 Essências aumentam a chance de raridade alta.
 - **Pity**: 50 fabricações sem Épico → Épico garantido.
+- **Receitas fracas:** 2 tiers abaixo da melhor conhecida para o mesmo espaço ficam marcadas "fraco" e fora da bolinha da Forja.
 - **Animação**: materiais voam para a bancada, faíscas, flash da cor da raridade, carta vira; vibração em Épico/Lendário.
 
 ### Aprimorar itens (+1 a +10) ✅
@@ -119,6 +122,7 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 ### Baús e missões diárias ✅ (o molho, etapa 2)
 - **Baús guardados** (até 20): chefe dá sempre um (70% Madeira, 30% Ferro); Anômalo dá Madeira 50% das vezes. Offline não dá baús.
 - Abrir: **Madeira** 3–5 materiais + ouro (10% planta) · **Ferro** 6–9 materiais, 1 Essência, 40% item, 25% planta · **Ouro** 10–14 materiais (alguns do tier acima), 2 Essências, item garantido, 60% planta.
+- O ouro dos baús, missões e Bunker **cresce com a zona** (vale 20/60/200 baixas da zona, nunca menos que o valor antigo).
 - **3 missões por dia** (reset 00:00 Brasília), sorteadas de 8 tipos (abater, chefe, anômalos, ouro, fabricar, aprimorar, abrir baús, Bunker). Cada uma dá **Baú de Ferro + ouro**; completar as 3 dá **Baú de Ouro**.
 - Baús e chaves **nunca** se compram nem se trocam — só se ganham a jogar (regra legal).
 
@@ -132,6 +136,7 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - **Sons** gerados no navegador (Web Audio, sem arquivos): golpe, abate, chefe, baú, forja, nível, falha. Botão 🔊/🔇 no topo (guardado no aparelho).
 - **Juice:** tela treme e pisca quando o chefe cai ("CHEFE DERROTADO!"), flash nos anômalos, "NÍVEL!" com faíscas quando um herói sobe.
 - **🚁 Evacuação** (a partir da zona 10): recomeça na zona 1, zera ouro e níveis; ganha **🎖️ Medalhas = 2 × (zona − 9)^1,5** (zona 13 → 16, zona 20 → 72). Cada medalha: **+2% força e +3% ouro**, para sempre. Fica: itens, ★, Base, heróis recrutados, plantas, materiais, baús e missões.
+- A tela de evacuar avisa quanto ouro vai sumir e oferece promover ★ / construir antes (o que fica para sempre).
 
 ## 7. Bunkers (masmorras)
 
@@ -141,6 +146,7 @@ Cada herói = **Classe** + **Profissão** + **Raridade** + **Elemento**.
 - Recompensa: **baú do Bunker** com itens, materiais de tier alto, fragmentos de herói e ouro. Qualidade depende de quão longe a equipe chega.
 - Tipos de Bunker: **Militar** (zona 1, armas/metal), **Hospital** (zona 5, armaduras/químicos), **Laboratório** (zona 10, acessórios/essência), **Central Elétrica** (zona 15, ferramentas/eletrônica).
 - Baú: Madeira (0–2 salas), Ferro (3–5, +1 item), Ouro (chefe vencido, +2 itens e materiais de tier acima).
+- **Diários:** limpar as 6 salas acha o próximo diário da campanha que falta (até o capítulo mais longe alcançado).
 
 ### Chave de Bunker (item super raro)
 - Dá **1 entrada extra** no Bunker.
@@ -239,16 +245,43 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 ## 10c. Tiers e ritmo (save v4, dez/2026)
 - **Tiers C → B → A → S → SS** (C/B nos baús iniciais; S a partir da zona 8; SS a partir da 15). Cada herói tem velocidade de ataque, crítico, esquiva e defesa próprios, **1 habilidade única** e passivas (C: 0 · B/A: 1 · S/SS: 2).
 - **Curva alvo** (minutos de jogo ativo, perfil normal): zona 2 ≤ 6 · zona 5 ≤ 35 · zona 7: 20–60 · zona 10: 40–100 · zona 12: 80–200 · zona 15: 200–600. Começo rápido de propósito.
-- **Simulador** (`src/sim/pacing.ts`, `npx tsx scripts/pacing.ts`): um bot joga 3 perfis de sorte (azarado só C, normal C/B/A, sortudo A/S/SS), mediana de 5 partidas. O teste `pacing.test.ts` falha se o jogo sair da curva. Azarado ≤ 1,8× o normal; sortudo no máximo 2× mais rápido, conferido em todas as zonas 5–15.
+- **Simulador** (`src/sim/pacing.ts`, `npx tsx scripts/pacing.ts`): um bot joga 3 perfis de sorte (azarado só C, normal C/B/A, sortudo A/S/SS), mediana de 9 partidas. O teste `pacing.test.ts` falha se o jogo sair da curva. Azarado ≤ 1,8× o normal; sortudo no máximo 2,15× mais rápido, conferido em todas as zonas 5–15. Opção `evacuateAfterMin` para simular evacuações.
 - **Ajustes de tier:** Seu Beto (torreta 6 s a cada 12 s, 0,5×) e Caio (320 vida, defesa 15, Muralha −30%) foram reduzidos para o sortudo não passar de 2×.
 - **Balanço atual:** vida dos zumbis ×2 base e ×1,38 por zona (zonas 1–4 mais leves); ouro por abate ×1,15 por zona; baús de receitas também nas zonas 12, 14 e 16.
 - **Telemetria:** o servidor regista cada zona nova (minutos ativos e de relógio, equipe) e cada sessão em `reward_log`. Views em `analytics`: `pacing_funnel`, `zone_times`, `sessions`, `stuck_now`. Painel “Ritmo do Bunker Idle” nos artefatos.
+
+---
+
+## 10d. Objetivo do jogo: Campanha (dez/2026) ✅
+Decidido em 04/12: o jogo ganha uma meta clara, em 4 fases. Ordem: **1. Campanha** ✅ → 2. Álbum → 3. Cidade → 4. Temporadas.
+
+### Fase 1 — Campanha ✅
+- **Meta:** chegar à Base Militar e derrotar o **Paciente Zero** (zona 30). Depois: modo infinito com medalhas.
+- **6 capítulos de 5 zonas**, cada um com tema, história curta e chefe nomeado:
+  1. O Despertar (1–5) · Açougueiro
+  2. O Pântano Tóxico (6–10) · Rainha do Pântano
+  3. Inverno Nuclear (11–15) · Colosso de Gelo
+  4. A Cidade em Chamas (16–20) · Incinerador
+  5. A Zona Sombria (21–25) · O Sem-Rosto
+  6. A Base Militar (26–30) · Paciente Zero
+- **Chefe de capítulo:** nome no combate; a partir da zona 15 tem ×1,3 vida e ×1,1 ataque (nas zonas 5 e 10 é comum: o perfil azarado travava ali).
+- **Prêmio do capítulo** (só na 1ª vez): capítulos 1–2 dão ouro; 3+ dão ouro, baú de ouro e baú de receitas; o final dá também baú de herói.
+- **Diários:** 1 por capítulo, achados limpando as 6 salas de um Bunker.
+- **Interface:** apresentação na 1ª vez, mapa (toque no capítulo no topo da batalha), cena de capítulo vencido, tela de vitória.
+- **Objetivos guiados** seguem até a zona 30 (evacuar, ★★, diários, +6, chefes dos capítulos 4–6).
+- **Ritmo:** sem evacuar, o bot para na zona ~17 em 40 h; evacuando quando trava 1 h, vence a zona 30 em ~23 h ativas (+ offline).
+
+### Próximas fases (ideias aprovadas)
+- **2. Álbum:** prêmios por heróis, receitas e chefes colecionados; herói secreto ao completar.
+- **3. Cidade:** a Base vira uma cidade em ruínas; prédios restaurados trazem sobreviventes e bônus (destino para ouro e materiais).
+- **4. Temporadas:** ranking de 2–4 semanas com prêmios cosméticos (quando houver mais jogadores).
 
 ## 11. Métricas para acompanhar
 - Retenção D1 / D7 / D30
 - Tempo até o 1º chefe e até o 1º Bunker
 - Conversão do Passe Iniciante
 - Volume e preço médio no mercado (inflação de Créditos)
+- Capítulo de cada jogador e onde trava (chefes de capítulo)
 
 ## 12. Perguntas em aberto
 - Nome final do jogo.
