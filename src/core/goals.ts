@@ -49,6 +49,8 @@ export const GOALS: Goal[] = [
   { text: 'Equipe completa: 5 heróis lutando', hint: 'Heróis → toque num herói da reserva → Pôr na equipe.', tab: 'team', done: (s) => s.teamIds.length >= 5, reward: { recipeChests: 1 } },
   { text: 'Construa algo na Base 🏗️', hint: 'Base → Arsenal (+4% ataque) ou Enfermaria (+4% vida). Usa ouro e materiais.', tab: 'camp', done: (s) => Object.values(s.camp ?? {}).some((l) => l > 0), reward: { gold: 3000 } },
   { text: 'Promova um herói ★', hint: 'Herói no nível máximo? Toque nele → ★ Promover: +20 níveis e +10% de força.', tab: 'team', done: (s) => HEROES.some((h) => (s.heroes[h.id]?.rank ?? 0) > baseRank(h)), reward: { gold: 5000 } },
+  // 'Álbum' entrou aqui em 04/12 (o único jogador avançado estava no objetivo anterior)
+  { text: 'Pegue um prêmio do Álbum 📖', hint: 'Aba Baús → Álbum: prêmios por colecionar heróis, receitas, chefes e diários.', tab: 'daily', done: (s) => (s.album?.length ?? 0) >= 1, reward: { gold: 3000 } },
   { text: 'Aprimore um item até +3', hint: 'Toque num herói → no item equipado → ⬆️ Aprimorar. Comece pela arma de quem mais bate.', tab: 'synth', done: (s) => s.items.some((i) => (i.plus ?? 0) >= 3), reward: { chest: 'ferro' } },
   { text: 'Chegue à zona 12', hint: 'Base, aprimorar e ★ deixam a equipe mais forte.', tab: 'team', done: (s) => s.maxZone >= 12, reward: { gold: 8000 } },
   { text: 'Chegue à zona 15 — Central Elétrica', hint: 'Abre o último tipo de Bunker.', tab: 'bunker', done: (s) => s.maxZone >= 15, reward: { heroChests: 1 } },

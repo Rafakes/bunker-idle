@@ -37,7 +37,7 @@ export function teamSize(state: Pick<GameState, 'maxZone'>) {
 export class RosterError extends Error {}
 
 /** Junta um herói ao bunker (e à equipe, se houver vaga). */
-function addHero(state: GameState, id: string) {
+export function addHero(state: GameState, id: string) {
   state.recruited.push(id);
   state.heroes[id] = { level: 1, xp: 0, rank: baseRank(HEROES.find((h) => h.id === id)!) };
   if (state.teamIds.length < teamSize(state)) state.teamIds = insertByClass(state.teamIds, id);
@@ -66,9 +66,9 @@ export function openHeroChest(state: GameState, rng: Rng): HeroChestResult {
   state.heroChests -= 1;
   const w = BALANCE.heroChest.rarityWeights(state.maxZone);
   const rarity = weightedPick(w as Record<string, number>, rng) as Rarity;
-  const pool = HEROES.filter((h) => h.rarity === rarity);
+  const pool = HEROES.filter((h) => h.rarity === rarity && !h.secret);
   // Com vaga livre na equipe: sempre um herói novo. Depois, metade das vezes prefere os que faltam.
-  const allMissing = HEROES.filter((h) => !isRecruited(state, h.id) && (w as Record<string, number>)[h.rarity] > 0);
+  const allMissing = HEROES.filter((h) => !h.secret && !isRecruited(state, h.id) && (w as Record<string, number>)[h.rarity] > 0);
   const missing = pool.filter((h) => !isRecruited(state, h.id));
   const slotFree = state.recruited.length < teamSize(state);
   const from = slotFree && allMissing.length ? (missing.length ? missing : allMissing) : missing.length && rng() < 0.5 ? missing : pool;

@@ -730,3 +730,43 @@ describe('diários', () => {
     expect(findLore(s, 6)).toBe(3);
   });
 });
+
+import { albumCount, albumReady, claimAlbum, MILESTONES, SECRET_HERO } from './album';
+import { ALBUM_HEROES } from '../data/heroes';
+import { RECIPES as ALB_RECIPES } from '../data/recipes';
+import { openHeroChest as openHC } from './roster';
+
+describe('álbum', () => {
+  it('conta coleções e libera marcos uma vez', () => {
+    const s = newGame();
+    s.chests = { madeira: 0, ferro: 0, ouro: 0 };
+    expect(albumCount(s, 'heroes')).toBe(s.recruited.length);
+    s.recruited = ALBUM_HEROES.slice(0, 3).map((h) => h.id);
+    expect(albumReady(s).map((m) => m.id)).toContain('h3');
+    claimAlbum(s, 'h3');
+    expect(s.chests.ferro).toBe(1);
+    expect(() => claimAlbum(s, 'h3')).toThrow();
+    expect(() => claimAlbum(s, 'h5')).toThrow();
+  });
+
+  it('completar tudo libera a heroína secreta', () => {
+    const s = newGame();
+    s.recruited = ALBUM_HEROES.map((h) => h.id);
+    s.blueprints = ALB_RECIPES.map((r) => r.id);
+    s.maxZone = 31;
+    s.lore = [1, 2, 3, 4, 5, 6];
+    expect(albumReady(s).some((m) => m.id === 'all')).toBe(true);
+    claimAlbum(s, 'all');
+    expect(s.recruited).toContain(SECRET_HERO);
+    expect(MILESTONES.find((m) => m.id === 'all')?.reward.secret).toBe(true);
+  });
+
+  it('a heroína secreta nunca sai de baú de herói', () => {
+    const s = newGame();
+    s.recruited = ALBUM_HEROES.map((h) => h.id);
+    s.maxZone = 30;
+    s.heroChests = 300;
+    const rng = createRng(5);
+    for (let i = 0; i < 300; i++) expect(openHC(s, rng).heroId).not.toBe(SECRET_HERO);
+  });
+});

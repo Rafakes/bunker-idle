@@ -253,7 +253,7 @@ Como os Créditos valem dinheiro, **tudo o que dá recompensa é calculado no se
 ---
 
 ## 10d. Objetivo do jogo: Campanha (dez/2026) ✅
-Decidido em 04/12: o jogo ganha uma meta clara, em 4 fases. Ordem: **1. Campanha** ✅ → 2. Álbum → 3. Cidade → 4. Temporadas.
+Decidido em 04/12: o jogo ganha uma meta clara, em 4 fases. Ordem: **1. Campanha** ✅ → **2. Álbum** ✅ → 3. Cidade → 4. Temporadas.
 
 ### Fase 1 — Campanha ✅
 - **Meta:** chegar à Base Militar e derrotar o **Paciente Zero** (zona 30). Depois: modo infinito com medalhas.
@@ -271,8 +271,13 @@ Decidido em 04/12: o jogo ganha uma meta clara, em 4 fases. Ordem: **1. Campanha
 - **Objetivos guiados** seguem até a zona 30 (evacuar, ★★, diários, +6, chefes dos capítulos 4–6).
 - **Ritmo:** sem evacuar, o bot para na zona ~17 em 40 h; evacuando quando trava 1 h, vence a zona 30 em ~23 h ativas (+ offline).
 
+### Fase 2 — Álbum ✅
+- 4 coleções: **Heróis** (14), **Receitas** (20), **Chefes de capítulo** (6), **Diários** (6). Fica na aba Baús (resumo + "Ver coleção").
+- 15 marcos com prêmio (baús de ferro/ouro, receitas, herói, ouro da zona), cada um uma vez.
+- Completar as 4 coleções libera a **Dra. Aurora** (secreta, SS, engenheira): drone que acerta todos, ataques em cadeia, equipe toma −15%. Nunca sai de baús.
+- Objetivo guiado "Pegue um prêmio do Álbum" logo depois de "Promova um herói ★".
+
 ### Próximas fases (ideias aprovadas)
-- **2. Álbum:** prêmios por heróis, receitas e chefes colecionados; herói secreto ao completar.
 - **3. Cidade:** a Base vira uma cidade em ruínas; prédios restaurados trazem sobreviventes e bônus (destino para ouro e materiais).
 - **4. Temporadas:** ranking de 2–4 semanas com prêmios cosméticos (quando houver mais jogadores).
 

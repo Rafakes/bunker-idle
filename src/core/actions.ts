@@ -11,6 +11,7 @@ import { autoEquip, dismantle, equip, extraItems, findItem, SLOTS, unequip } fro
 import type { Rng } from './rng';
 import { challengeBoss, heroDef, toggleTeamMember, trainHero, atLevelCap, type GameState } from './state';
 import { CraftError, MAX_CATALYSTS, craft, refine, SELL_KEEP, sellExtras } from './synthesis';
+import { AlbumError, claimAlbum, type AlbumReward } from './album';
 import { enhance, EnhanceError } from './enhance';
 import { ChestError, openChest, openRecipeChest, type ChestRewards, type RecipeChestResult } from './chests';
 import { claimMission, MissionError, track } from './progress';
@@ -36,6 +37,7 @@ export type Action =
   | { type: 'dismantle'; uid: string }
   | { type: 'dismantleExtras' }
   | { type: 'sellExtras' }
+  | { type: 'claimAlbum'; id: string }
   | { type: 'fuse'; uids: string[] }
   | { type: 'train'; heroId: string }
   | { type: 'equip'; heroId: string; uid: string }
@@ -59,6 +61,7 @@ export type ActionResult =
   | { type: 'recipeChest'; result: RecipeChestResult }
   | { type: 'dismantle'; gold: number; materials: Record<string, number>; count?: number }
   | { type: 'sell'; gold: number; count: number }
+  | { type: 'album'; id: string; gold: number; reward: AlbumReward }
   | { type: 'fuse'; result: FusionResult }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
@@ -105,6 +108,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'dismantleExtras' };
     case 'sellExtras':
       return { type: 'sellExtras' };
+    case 'claimAlbum':
+      return { type: 'claimAlbum', id: str('id') };
     case 'fuse':
       return { type: 'fuse', uids: strArr('uids', 3) };
     case 'train':
@@ -205,6 +210,13 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
         return { type: 'fuse', result };
       } catch (e) {
         if (e instanceof FusionError) fail(e.message);
+        throw e;
+      }
+    case 'claimAlbum':
+      try {
+        return { type: 'album', ...claimAlbum(state, action.id) };
+      } catch (e) {
+        if (e instanceof AlbumError) fail(e.message);
         throw e;
       }
     case 'sellExtras': {

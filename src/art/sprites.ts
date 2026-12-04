@@ -202,6 +202,18 @@ export const HERO_ART: Record<string, HeroArt> = {
       8: '............f',
     }),
   },
+  // Dra. Aurora (secreta) — cabelo prateado, óculos de laboratório brilhando e frasco de soro
+  aurora: {
+    colors: { h: '#d8c8ff', c: '#eef0f8', C: '#b8bccc', a: '#9b6bff', g: '#c9a6ff' },
+    overlay: overlay({
+      3: '..khaaaaak',
+      6: '..kh',
+      7: '..kh',
+      8: '...........kgk',
+      9: '..........kgggk',
+      10: '..........kkkkk',
+    }),
+  },
   // Coronel Vaz — boina, medalhas e bastão elétrico
   vaz: {
     colors: { h: '#2f4a2a', c: '#4a5a3a', C: '#334028', a: '#ffe14d', W: '#2a2a34' },

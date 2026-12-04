@@ -8,6 +8,7 @@
  *   - Se o jogador esteve fora (sem sinal de vida), o tempo fora conta como progresso offline.
  *   - A janela recomeça a cada 10 min, depois de tempo offline, ou se ficar com muitas ações.
  */
+import { albumReady } from '../core/album';
 import { ActionError, parseAction, recordingRng, type ActionResult } from '../core/actions';
 import { SLOTS } from '../core/items';
 import { GameSession, STEP_MS, type LoggedAction } from '../core/session';
@@ -100,12 +101,13 @@ export function sanitizeImport(raw: unknown): GameState {
   s.daily = null;
   s.prestige = { medals: 0, evacuations: 0, runBest: 1 }; // medalhas só se ganham no servidor
   // Heróis, fragmentos e baús especiais só se ganham no servidor: entra no máximo com 3 heróis
-  s.recruited = s.recruited.slice(0, 3);
+  s.recruited = s.recruited.filter((id) => !HEROES.find((h) => h.id === id)?.secret).slice(0, 3);
   s.teamIds = s.teamIds.filter((id) => s.recruited.includes(id));
   if (!s.teamIds.length) s.teamIds = s.recruited.slice(0, 3);
   s.fragments = {};
   s.fusionLuck = {};
   s.lore = [];
+  s.album = [];
   s.heroChests = 0;
   s.recipeChests = 0;
   for (const k of Object.keys(s.camp) as (keyof typeof s.camp)[]) s.camp[k] = num(s.camp[k], 3);
@@ -385,6 +387,7 @@ function missed(st: GameState, now = Date.now()) {
     farming: st.farmMode,
     canBunker: canEnterBunker(st, now),
     bunkerPowerOk: hasBunkerPower(st),
+    albumReady: albumReady(st).length,
   };
 }
 
@@ -428,6 +431,7 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold, lore: r.result.rewards.lore ?? null };
   if (r.type === 'dismantle') return { gold: r.gold, count: r.count ?? 1 };
   if (r.type === 'sell') return { gold: r.gold, count: r.count };
+  if (r.type === 'album') return { id: r.id, gold: r.gold };
   if (r.type === 'fuse') return { from: r.result.from, success: r.result.success, chance: r.result.chance, level: r.result.item.level };
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };

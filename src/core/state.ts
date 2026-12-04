@@ -56,6 +56,8 @@ export interface GameState {
   fragments: Record<string, number>;
   /** Capítulos cujo diário já foi achado num Bunker (1–6). */
   lore?: number[];
+  /** Marcos do Álbum já recolhidos */
+  album?: string[];
   /** baús especiais por abrir */
   heroChests: number;
   recipeChests: number;
@@ -95,6 +97,7 @@ export function newGame(): GameState {
     recruited: [],
     fragments: {},
     lore: [],
+    album: [],
     heroChests: 0,
     recipeChests: 0,
     maxZone: 1,
@@ -412,6 +415,7 @@ export function migrate(old: Partial<GameState> & { version?: number }): GameSta
   s.prestige.runBest = Math.max(s.prestige.runBest, s.zone);
   s.fragments = { ...(old.fragments ?? {}) };
   s.lore = Array.isArray(old.lore) ? old.lore.filter((n: unknown) => typeof n === 'number') : [];
+  s.album = Array.isArray(old.album) ? old.album.filter((n: unknown) => typeof n === 'string') : [];
   s.heroChests = old.heroChests ?? 0;
   s.recipeChests = old.recipeChests ?? 0;
   s.maxZone = Math.max(old.maxZone ?? 1, s.zone);

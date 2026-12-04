@@ -2,7 +2,8 @@ import { BALANCE } from '../data/balance';
 import { heroPortrait } from '../art/sprites';
 import { drawBunkerBackground } from '../art/backgrounds';
 import { chestIcon, icon, materialIcon, RARITY_TINT, slotIcon, TIER_TINT } from '../art/icons';
-import { HEROES } from '../data/heroes';
+import { ALBUM_HEROES, HEROES } from '../data/heroes';
+import { albumSection, bindAlbumSection } from './album';
 import { FAMILIES, MATERIALS, materialById } from '../data/materials';
 import type { ItemSlot, Rarity } from '../data/types';
 import { BUNKER_TYPES, bunkerPowerNeeded, bunkerZone, isUnlocked, TOTAL_ROOMS, type BunkerTypeId } from '../core/bunker';
@@ -76,7 +77,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
   const slots = teamSize(state);
   const owned = HEROES.filter((h) => isRecruited(state, h.id));
-  const locked = HEROES.filter((h) => !isRecruited(state, h.id));
+  const locked = ALBUM_HEROES.filter((h) => !isRecruited(state, h.id));
 
   // Fila da batalha: o 1º apanha. Desenhada da direita (frente, perto dos zumbis) para a esquerda.
   const strip = Array.from({ length: BALANCE.team.full }, (_, i) => {
@@ -137,7 +138,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
     <p class="hint">Os zumbis batem em quem está na <b>frente</b> (os Sombrios pegam o último). Toque num herói para detalhes e trocar a ordem.</p>
     ${why('<b>PP</b> = força. Sobe com <b>nível</b> (Treinar), <b>itens</b> (Forja), <b>★</b> (Promover) e <b>Base</b>. Mais PP = zonas mais longe e Bunker liberado.')}
     <div class="hero-grid">${grid}</div>
-    ${locked.length ? `<div class="section-head"><h2>📖 Coleção <small>${owned.length}/${HEROES.length}</small></h2></div>
+    ${locked.length ? `<div class="section-head"><h2>📖 Coleção <small>${owned.filter((h) => !h.secret).length}/${ALBUM_HEROES.length}</small></h2></div>
     <p class="hint">Novos heróis saem de ${chestIcon('heroi', 16)} baús de herói. Repetidos viram 🧩 fragmentos.</p>
     <div class="collection">${locked.map((h) => `<div class="locked-hero r-${h.rarity}" title="${h.name}">
       <img class="portrait silhouette" src="${heroPortrait(h.id)}" alt="" width="40" height="42">${tierBadge(h.rarity)}</div>`).join('')}</div>` : ''}`;
@@ -691,10 +692,12 @@ function renderChests(el: HTMLElement, ctx: PanelCtx) {
     </div>
     <p class="hint">Caem de chefes, zumbis anômalos ✨, missões e objetivos. Toque para abrir.</p>
     ${why('Baús dão ouro, materiais, itens e <b>receitas novas</b>. Baú de herói traz heróis novos ou 🧩 fragmentos (para promover ★ heróis raros).')}
+    ${albumSection(s)}
     <div class="section-head"><h2>${icon('target', 20)} Missões do dia</h2><small class="muted">novas em ${untilMidnight()}</small></div>
     <ul class="list missions">${missions || '<li class="muted">A carregar…</li>'}</ul>
     ${bonus}`;
 
+  bindAlbumSection(el, ctx, ctx.rerender);
   const busy = () => el.querySelectorAll<HTMLButtonElement>('[data-special],[data-open],[data-claim]').forEach((x) => (x.disabled = true));
   el.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((b) =>
     b.addEventListener('click', async () => {

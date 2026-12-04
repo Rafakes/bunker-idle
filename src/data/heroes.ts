@@ -82,7 +82,18 @@ export const HEROES: HeroDef[] = [
       { id: 'teamAtk', name: 'Comando', value: 0.15, text: 'A equipe causa +15% de dano enquanto ele estiver de pé.' },
       { id: 'unshakable', name: 'Inabalável', text: 'Imune a atordoar e a lentidão.' },
     ] },
+  // Secreta: a cientista do Projeto Aurora. Só vem do Álbum completo.
+  { id: 'aurora', name: 'Dra. Aurora', heroClass: 'engenheiro', profession: 'ocultista', element: 'sombra', rarity: 'lendario', secret: true,
+    baseHp: 240, baseAtk: 28, atkSpeed: 1, crit: 0.12, critMult: 2, dodge: 0.05, baseDef: 10,
+    skill: { name: 'Drone Aurora', kind: 'turret', aoe: true, cd: 10, dur: 6, mult: 0.7, text: 'Drone por 6 s: cada tiro acerta TODOS os zumbis (0,7×).' },
+    passives: [
+      { id: 'chain', name: 'Soro Instável', value: 0.5, text: 'Ataques pulam para outro zumbi com 50% do dano.' },
+      { id: 'teamReduce', name: 'Antídoto', value: 0.15, text: 'A equipe toma 15% menos dano.' },
+    ] },
 ];
+
+/** Heróis que contam no Álbum e saem de baús (sem o secreto). */
+export const ALBUM_HEROES = HEROES.filter((h) => !h.secret);
 
 /** Família de material que cada profissão encontra mais. */
 export const PROFESSION_FAMILY: Record<Profession, MaterialFamily | 'ouro'> = {

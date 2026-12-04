@@ -26,6 +26,8 @@ export interface HeroDef {
   baseDef: number;
   skill: HeroSkill;
   passives: HeroPassive[];
+  /** Herói secreto: só vem do Álbum completo (nunca de baús). */
+  secret?: boolean;
 }
 
 export type SkillKind = 'taunt' | 'snipe' | 'volley' | 'heal' | 'healAll' | 'turret' | 'mark' | 'stunHit' | 'barrage';

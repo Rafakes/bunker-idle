@@ -3,6 +3,7 @@ import { checkCraft } from './core/synthesis';
 import { isWeakRecipe, RECIPES } from './data/recipes';
 import { atLevelCap, todayKey } from './core/state';
 import { canPromote } from './core/roster';
+import { albumReady } from './core/album';
 import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
@@ -220,7 +221,7 @@ function paintTabDots() {
   badge('team', train + promo);
   document.querySelector('.tabs [data-tab="team"] .t-badge')?.classList.toggle('star', promo > 0);
   badge('forge', craft);
-  badge('chests', pendingCount(s));
+  badge('chests', pendingCount(s) + albumReady(s).length);
   badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) && hasBunkerPower(s) ? 1 : 0);
   // Base: quantas construções dá para subir agora (ouro + materiais)
   badge('camp', BUILDINGS.filter((b) => {
