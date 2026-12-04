@@ -12,6 +12,8 @@ import { Battle, teamPower, type TeamMember } from './combat';
 import { heroBonus } from './items';
 import { rollKill, type DropHero, type KillKind, type KillLoot } from './drops';
 import { createRng, type Rng } from './rng';
+import { chapterOf, isChapterBossZone } from '../data/campaign';
+import { grantChapter } from './campaign';
 
 export interface HeroProgress {
   level: number;
@@ -52,6 +54,8 @@ export interface GameState {
   recruited: string[];
   /** fragmentos por herói (de repetidos no baú) — pedidos na promoção ★ */
   fragments: Record<string, number>;
+  /** Capítulos cujo diário já foi achado num Bunker (1–6). */
+  lore?: number[];
   /** baús especiais por abrir */
   heroChests: number;
   recipeChests: number;
@@ -90,6 +94,7 @@ export function newGame(): GameState {
     daily: null,
     recruited: [],
     fragments: {},
+    lore: [],
     heroChests: 0,
     recipeChests: 0,
     maxZone: 1,
@@ -232,6 +237,8 @@ export function onWaveCleared(state: GameState, wasBoss: boolean) {
       const prize = BALANCE.zoneRewards[state.zone];
       if (prize === 'heroi') state.heroChests++;
       if (prize === 'receitas') state.recipeChests++;
+      // Venceu o chefe de capítulo (zona 5, 10 … 30)
+      if (isChapterBossZone(state.zone - 1)) grantChapter(state, chapterOf(state.zone - 1).n);
     }
     state.wave = 1;
     state.farmMode = false;
@@ -404,6 +411,7 @@ export function migrate(old: Partial<GameState> & { version?: number }): GameSta
   s.prestige = { ...emptyPrestige(), ...(old.prestige ?? {}) };
   s.prestige.runBest = Math.max(s.prestige.runBest, s.zone);
   s.fragments = { ...(old.fragments ?? {}) };
+  s.lore = Array.isArray(old.lore) ? old.lore.filter((n: unknown) => typeof n === 'number') : [];
   s.heroChests = old.heroChests ?? 0;
   s.recipeChests = old.recipeChests ?? 0;
   s.maxZone = Math.max(old.maxZone ?? 1, s.zone);

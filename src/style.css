@@ -72,7 +72,7 @@ button.small-btn { padding: 7px 10px; font-size: 13px; }
 .pips i.boss.now { opacity: 1; box-shadow: none; filter: drop-shadow(0 0 4px var(--red)); }
 .power { display: inline-flex; align-items: center; gap: 3px; font-family: var(--px); font-size: 15px; color: #ffe08a;
   background: #0009; padding: 2px 8px 2px 4px; border-radius: 99px; }
-.theme-label { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #ffffffb0; background: #0008; padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+.theme-label { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #ffffffb0; background: #0008; padding: 2px 6px; border-radius: 4px; pointer-events: auto; cursor: pointer; border: 1px solid #ffffff22; }
 #boss-btn { position: absolute; right: 8px; bottom: 8px; font-size: 14px; background: #b3262b; border-color: #ff8a8a; padding: 7px 12px; animation: pulse 1.2s infinite; }
 #boss-btn[hidden], #skip-btn[hidden] { display: none; }
 #skip-btn { position: absolute; right: 8px; bottom: 8px; font-size: 14px; padding: 7px 12px; }
@@ -518,3 +518,19 @@ button.pulse:not([disabled]) { animation: pulseGold 1.6s ease-in-out infinite; }
 .recipe-tile.weak { opacity: .55; }
 .recipe-tile .weak-tag { display: block; margin: 2px auto 0; width: fit-content; }
 .warn-line { font-size: 12px; background: #3a2030; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.chap-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.chap { display: flex; gap: 10px; align-items: center; text-align: left; padding: 10px; border-radius: 10px; background: #1c1a28; border: 1px solid #ffffff18; width: 100%; }
+.chap.done { border-color: #4caf6a88; }
+.chap.now { border-color: var(--gold); box-shadow: 0 0 12px #ffd84a44; }
+.chap.locked { opacity: .5; }
+.chap-icon { font-size: 26px; width: 36px; text-align: center; }
+.chap-body { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.chap-body small { color: #c8c4d8; font-size: 11px; }
+.chap-bar { display: block; height: 6px; border-radius: 3px; background: #0006; overflow: hidden; margin-top: 4px; }
+.chap-bar i { display: block; height: 100%; background: var(--gold); }
+.story { font-size: 14px; line-height: 1.45; background: #14121c; border-left: 3px solid var(--gold); padding: 8px 10px; border-radius: 6px; }
+.story.lore { border-left-color: #c9a6ff; font-style: italic; }
+.win-line { color: var(--gold); font-weight: 700; }
+.victory { text-align: center; }
+.victory span { font-size: 48px; display: block; animation: pulse 1.2s infinite; }
+.victory h2 { color: var(--gold); font-size: 28px; }

@@ -1,3 +1,4 @@
+import { chapterOf, isChapterBossZone } from '../data/campaign';
 import { HEROES } from '../data/heroes';
 import * as Phaser from 'phaser';
 import { drawBunkerBackground, drawZoneBackground, GROUND_Y, themeForZone, type Weather } from '../art/backgrounds';
@@ -296,7 +297,8 @@ export class BattleScene extends Phaser.Scene {
       }
       case 'newWave':
         if (e.boss) {
-          this.flash('⚠ CHEFE ⚠');
+          this.bossName = !this.hooks.isBunker() && isChapterBossZone(b.zone) ? chapterOf(b.zone).boss.toUpperCase() : '';
+          this.flash(this.bossName ? `⚠ ${this.bossName} ⚠` : '⚠ CHEFE ⚠');
           sfx.bossWarn();
         }
         break;
@@ -304,7 +306,8 @@ export class BattleScene extends Phaser.Scene {
         if (e.kind === 'boss') {
           this.cameras.main.shake(400, 0.014);
           this.cameras.main.flash(180, 255, 230, 140);
-          this.flash('CHEFE DERROTADO!');
+          this.flash(this.bossName ? `${this.bossName} CAIU!` : 'CHEFE DERROTADO!');
+          this.bossName = '';
           sfx.boss();
         } else if (e.kind === 'anomalous') {
           this.cameras.main.flash(120, 200, 160, 255);
@@ -526,6 +529,9 @@ export class BattleScene extends Phaser.Scene {
     for (let k = 0; k < 14; k++) this.spawn(x + (Math.random() - 0.5) * 18, GROUND_Y - Math.random() * 10, 0, -40 - Math.random() * 40, 0xffe14d, 0.9, 1, 0);
     sfx.level();
   }
+
+  /** Nome do chefe de capítulo em luta (vazio nos chefes comuns). */
+  private bossName = '';
 
   private flash(text: string) {
     this.banner.setText(text).setAlpha(1).setScale(1.3);

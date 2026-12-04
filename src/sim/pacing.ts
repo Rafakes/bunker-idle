@@ -68,11 +68,17 @@ export interface PacingResult {
   heroes: string[];
   /** maior tempo seguido na mesma zona (minutos) e qual */
   longestStall: { zone: number; minutes: number };
+  evacuations?: number;
 }
 
 const BUNKER_EVERY_MS = 2 * 3600_000;
 
-export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?: (st: GameState, minutes: number) => void): PacingResult {
+export interface PacingOpts {
+  /** Evacua quando fica este tempo (min) parado na mesma zona, a partir da zona 12. Sem isto, nunca evacua. */
+  evacuateAfterMin?: number;
+}
+
+export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?: (st: GameState, minutes: number) => void, opts: PacingOpts = {}): PacingResult {
   const session = new GameSession(newGame(), seed);
   const rng = createRng(seed * 31 + 1);
   const s = () => session.state;
@@ -109,6 +115,9 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
   let lastBunkerDay = -1;
   let stall = { zone: 1, minutes: 0 };
   let zoneSince = 0;
+  let runZone = 1;
+  let runZoneSince = 0;
+  let evacuations = 0;
 
   const STEP = 5000;
   const END = hours * 3600_000;
@@ -127,6 +136,14 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
     }
 
     if (probe && t % 60_000 === 0) probe(st, t / 60000);
+    if (st.zone !== runZone) {
+      runZone = st.zone;
+      runZoneSince = t;
+    } else if (opts.evacuateAfterMin && st.zone >= 12 && t - runZoneSince >= opts.evacuateAfterMin * 60_000 && act({ type: 'evacuate' })) {
+      evacuations++;
+      runZone = 1;
+      runZoneSince = t;
+    }
     while (act({ type: 'claimGoal' }));
 
     if (st.farmMode) {
@@ -206,7 +223,7 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
   const st = s();
   const last = (END - zoneSince) / 60000;
   if (last > stall.minutes) stall = { zone: st.maxZone, minutes: Math.round(last) };
-  return { profile: profile.id, hours, zones, finalZone: st.maxZone, heroes: [...st.recruited], longestStall: stall };
+  return { profile: profile.id, hours, zones, finalZone: st.maxZone, heroes: [...st.recruited], longestStall: stall, evacuations };
 }
 
 /** Mediana de vários seeds (a sorte de cada luta muda muito uma zona isolada). */

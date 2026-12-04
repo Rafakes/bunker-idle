@@ -30,6 +30,7 @@ export const THEMES: Theme[] = [
   { name: 'Inverno nuclear', sky: ['#121a26', '#1a2433', '#2a3a50', '#3a5068'], moon: '#e8f6ff', far: '#22303f', near: '#2b3c4e', window: '#7fd8ff', ground: '#c8d8e8', groundTop: '#eef6ff', detail: '#9ab0c4', fog: null, weather: 'snow' },
   { name: 'Cidade em chamas', sky: ['#1a0a0a', '#2a1010', '#4a1a10', '#6a2a10'], moon: null, far: '#2a1414', near: '#341818', window: '#ff8a3d', ground: '#2e1e1a', groundTop: '#4a2a20', detail: '#6a3a28', fog: '#ff6a3d', weather: 'embers' },
   { name: 'Zona sombria', sky: ['#07050c', '#0d0a14', '#1a1228', '#2a1a3a'], moon: '#c9a6ff', far: '#151024', near: '#1c1530', window: '#9b6bff', ground: '#1a1526', groundTop: '#2a2240', detail: '#3a2e58', fog: '#9b6bff', weather: 'ash' },
+  { name: 'Base militar', sky: ['#0e120c', '#161c12', '#232b1b', '#343d26'], moon: '#e8e0b0', far: '#1c2216', near: '#252d1c', window: '#e8d86a', ground: '#2c3022', groundTop: '#454a32', detail: '#5e6444', fog: null, weather: 'dust' },
 ];
 
 export const themeForZone = (zone: number) => THEMES[Math.floor((zone - 1) / 5) % THEMES.length];

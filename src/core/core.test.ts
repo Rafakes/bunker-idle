@@ -675,3 +675,58 @@ describe('terceira avaliação', () => {
     expect(isWeakRecipe(['jaqueta_rasgada', 'jaqueta'], ALL_RECIPES.find((r) => r.id === 'jaqueta')!)).toBe(false);
   });
 });
+
+import { CHAPTERS, chapterOf, chaptersDone, isChapterBossZone } from '../data/campaign';
+import { chapterReward } from './campaign';
+import { onWaveCleared as waveCleared } from './state';
+
+describe('campanha', () => {
+  it('6 capítulos de 5 zonas, chefe nas zonas 5, 10 … 30', () => {
+    expect(CHAPTERS).toHaveLength(6);
+    expect(chapterOf(1).n).toBe(1);
+    expect(chapterOf(5).n).toBe(1);
+    expect(chapterOf(6).n).toBe(2);
+    expect(chapterOf(30).n).toBe(6);
+    expect(chapterOf(45).n).toBe(6);
+    expect([5, 10, 30].every(isChapterBossZone)).toBe(true);
+    expect(isChapterBossZone(35)).toBe(false);
+    expect(chaptersDone(1)).toBe(0);
+    expect(chaptersDone(6)).toBe(1);
+    expect(chaptersDone(31)).toBe(6);
+  });
+
+  it('vencer o chefe de capítulo pela 1ª vez dá o prêmio (e só uma vez)', () => {
+    const s = newGame();
+    s.zone = 15; s.maxZone = 15; s.wave = 10; s.gold = 0;
+    s.chests = { madeira: 0, ferro: 0, ouro: 0 };
+    const recipes = s.recipeChests;
+    waveCleared(s, true);
+    expect(s.zone).toBe(16);
+    expect(s.chests.ouro).toBe(1);
+    expect(s.recipeChests).toBe(recipes + 1 + (BALANCE.zoneRewards[16] === 'receitas' ? 1 : 0));
+    expect(s.gold).toBe(chapterReward(3).gold);
+    // de novo depois de evacuar: maxZone já passou, sem prêmio
+    s.zone = 15; s.wave = 10;
+    waveCleared(s, true);
+    expect(s.chests.ouro).toBe(1);
+    expect(chapterReward(1)).toMatchObject({ ouro: 0, recipeChests: 0 });
+  });
+
+  it('chefe de capítulo é mais forte que um chefe comum (fora do Bunker)', () => {
+    const team = teamWithLevels(newGame());
+    const boss = (zone: number) => new Battle({ team, zone, wave: 10, rng: createRng(1) }).zombies[0];
+    const b14 = boss(14), b15 = boss(15);
+    expect(b15.maxHp / b14.maxHp).toBeGreaterThan(BALANCE.zombieHpGrowth * 1.2);
+  });
+});
+
+import { findLore } from './campaign';
+describe('diários', () => {
+  it('cada Bunker limpo acha o próximo diário que falta, até o capítulo alcançado', () => {
+    const s: { lore?: number[] } = {};
+    expect(findLore(s, 2)).toBe(1);
+    expect(findLore(s, 2)).toBe(2);
+    expect(findLore(s, 2)).toBeNull();
+    expect(findLore(s, 6)).toBe(3);
+  });
+});

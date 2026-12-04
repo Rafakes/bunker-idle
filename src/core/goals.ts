@@ -52,6 +52,14 @@ export const GOALS: Goal[] = [
   { text: 'Aprimore um item até +3', hint: 'Toque num herói → no item equipado → ⬆️ Aprimorar. Comece pela arma de quem mais bate.', tab: 'synth', done: (s) => s.items.some((i) => (i.plus ?? 0) >= 3), reward: { chest: 'ferro' } },
   { text: 'Chegue à zona 12', hint: 'Base, aprimorar e ★ deixam a equipe mais forte.', tab: 'team', done: (s) => s.maxZone >= 12, reward: { gold: 8000 } },
   { text: 'Chegue à zona 15 — Central Elétrica', hint: 'Abre o último tipo de Bunker.', tab: 'bunker', done: (s) => s.maxZone >= 15, reward: { heroChests: 1 } },
+  // Campanha (04/12): objetivos até o Paciente Zero
+  { text: 'Evacue uma vez 🚁', hint: 'Base → Evacuar. Volta à zona 1 com 🎖️ medalhas (força para sempre) e sobe rápido de novo.', tab: 'camp', done: (s) => (s.prestige?.evacuations ?? 0) >= 1, reward: { recipeChests: 1 } },
+  { text: 'Promova um herói a ★★', hint: 'Cada ★ libera mais 20 níveis. Promova antes de evacuar: a ★ fica.', tab: 'team', done: (s) => HEROES.some((h) => (s.heroes[h.id]?.rank ?? 0) >= baseRank(h) + 2), reward: { chest: 'ouro' } },
+  { text: 'Vença o Incinerador (zona 20)', hint: 'Chefe do Capítulo 4. Travou? Evacue e volte mais forte.', tab: 'team', done: (s) => s.maxZone >= 21, reward: { gold: 20000 } },
+  { text: 'Ache 3 diários nos Bunkers 📜', hint: 'Limpe as 6 salas de um Bunker: cada capítulo esconde um diário.', tab: 'bunker', done: (s) => (s.lore?.length ?? 0) >= 3, reward: { recipeChests: 1 } },
+  { text: 'Aprimore um item até +6', hint: 'Toque num herói → no item equipado → ⬆️ Aprimorar.', tab: 'team', done: (s) => s.items.some((i) => (i.plus ?? 0) >= 6), reward: { chest: 'ouro' } },
+  { text: 'Vença o Sem-Rosto (zona 25)', hint: 'Chefe do Capítulo 5. A Base Militar está logo à frente.', tab: 'team', done: (s) => s.maxZone >= 26, reward: { heroChests: 1 } },
+  { text: 'Derrote o Paciente Zero (zona 30)', hint: 'O chefe final. Vença e salve a cidade!', tab: 'team', done: (s) => s.maxZone >= 31, reward: { heroChests: 1 } },
 ];
 
 export const currentGoal = (s: GameState): Goal | undefined => GOALS[s.goal ?? 0];

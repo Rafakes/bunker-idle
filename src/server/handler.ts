@@ -105,6 +105,7 @@ export function sanitizeImport(raw: unknown): GameState {
   if (!s.teamIds.length) s.teamIds = s.recruited.slice(0, 3);
   s.fragments = {};
   s.fusionLuck = {};
+  s.lore = [];
   s.heroChests = 0;
   s.recipeChests = 0;
   for (const k of Object.keys(s.camp) as (keyof typeof s.camp)[]) s.camp[k] = num(s.camp[k], 3);
@@ -346,6 +347,7 @@ export function snapshot(st: GameState) {
     fragments: Object.values(st.fragments).reduce((a, b) => a + b, 0),
     pity: st.pity,
     medals: st.prestige.medals,
+    lore: (st.lore ?? []).length,
     idle: missed(st),
   };
 }
@@ -423,7 +425,7 @@ function contribution(st: GameState) {
 
 function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
-  if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
+  if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold, lore: r.result.rewards.lore ?? null };
   if (r.type === 'dismantle') return { gold: r.gold, count: r.count ?? 1 };
   if (r.type === 'sell') return { gold: r.gold, count: r.count };
   if (r.type === 'fuse') return { from: r.result.from, success: r.result.success, chance: r.result.chance, level: r.result.item.level };

@@ -66,6 +66,8 @@ export const BALANCE = {
     heroLevelGrowth: 0.12, // +12% hp/atk por nível
     reviveSeconds: 3,
     boss: { hpMult: 3, atkMult: 1.4 },
+    /** chefe que fecha um capítulo (zonas 15, 20 … 30), por cima do de chefe. Nas zonas 5 e 10 é um chefe comum: o azarado travava ali. */
+    chapterBoss: { hpMult: 1.3, atkMult: 1.1, fromZone: 15 },
     /** começo mais suave: vida e ataque dos zumbis nas zonas 1 a 4 */
     /** vida base de todos os zumbis (afina o ritmo sem mexer na curva) */
     zombieHpMult: 2,

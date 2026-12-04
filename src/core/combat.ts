@@ -3,6 +3,7 @@ import type { Element, HeroDef, ItemStats, PassiveId, ZombieDef } from '../data/
 import { STRONG_AGAINST, ZOMBIES } from '../data/zombies';
 import type { KillKind } from './drops';
 import type { Rng } from './rng';
+import { isChapterBossZone } from '../data/campaign';
 
 /**
  * Motor de combate determinístico (mesmo RNG → mesmo resultado).
@@ -201,8 +202,9 @@ export class Battle {
       const def = ZOMBIES[Math.floor(this.rng() * ZOMBIES.length)];
       const isBoss = boss && i === 0;
       const kind: KillKind = isBoss ? 'boss' : this.rng() < this.anomalousChance ? 'anomalous' : 'common';
-      const hpMult = isBoss ? C.boss.hpMult : kind === 'anomalous' ? 3 : 1;
-      const atkMult = isBoss ? C.boss.atkMult : kind === 'anomalous' ? 1.5 : 1;
+      const chapter = isBoss && !this.script && isChapterBossZone(this.zone) && this.zone >= C.chapterBoss.fromZone;
+      const hpMult = isBoss ? C.boss.hpMult * (chapter ? C.chapterBoss.hpMult : 1) : kind === 'anomalous' ? 3 : 1;
+      const atkMult = isBoss ? C.boss.atkMult * (chapter ? C.chapterBoss.atkMult : 1) : kind === 'anomalous' ? 1.5 : 1;
       const maxHp = Math.round(def.hp * hpScale * hpMult);
       const magics: Element[] = [def.element];
       if (isBoss) {

@@ -19,7 +19,7 @@ import { showAccount, toast } from './ui/account';
 import { openModal, closeModal } from './ui/common';
 import { offlineSummaryHtml, renderPanel, setForgeSub, type Tab } from './ui/panels';
 import { icon } from './art/icons';
-import { themeForZone } from './art/backgrounds';
+import { chapterLabel, checkCampaignScenes, openCampaignMap, showLore } from './ui/campaign';
 import '@fontsource/pixelify-sans/500.css';
 import '@fontsource/pixelify-sans/700.css';
 import { supabase } from './net/api';
@@ -126,9 +126,11 @@ async function startBunker(id: BunkerTypeId) {
 function finishBunker() {
   if (!bunker || bunker.done) return;
   bunker.done = true;
+  const lore = bunker.result.rewards.lore;
   showChest(bunker.result, () => {
     bunker = null;
     rerender();
+    if (lore) showLore(lore);
   });
 }
 
@@ -159,7 +161,8 @@ function refreshHud() {
     return;
   }
   $('zone-label').textContent = `Zona ${state.zone}`;
-  $('theme-label').textContent = state.farmMode ? 'Treinando antes do chefe' : themeForZone(state.zone).name;
+  $('theme-label').textContent = state.farmMode ? 'Treinando antes do chefe' : `${chapterLabel(state)} ›`;
+  checkCampaignScenes(state);
   paintPips(state.wave, BALANCE.wavesPerZone);
   $('boss-btn').hidden = !state.farmMode;
   paintGoal();
@@ -285,6 +288,12 @@ document.querySelectorAll<HTMLButtonElement>('.tabs button').forEach((b) =>
     $('panel').scrollTop = 0;
   }),
 );
+
+$('theme-label').addEventListener('click', () => {
+  if (bunker) return;
+  logUi('tap', 'campaign-map');
+  openCampaignMap(ctrl.state);
+});
 
 $('goal-bar').addEventListener('click', async () => {
   const g = currentGoal(ctrl.state);

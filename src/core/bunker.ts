@@ -2,6 +2,8 @@ import { FAMILIES, materialId } from '../data/materials';
 import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
 import { Battle } from './combat';
 import { tierForZone, zoneGold } from './drops';
+import { chapterOf } from '../data/campaign';
+import { findLore } from './campaign';
 import { createRng, type Rng } from './rng';
 import { canEnterBunker, grantBlueprint, groupPower, teamWithLevels, todayKey, type GameState } from './state';
 import { rollItem } from './synthesis';
@@ -64,6 +66,8 @@ export interface BunkerRewards {
   chest: ChestTier;
   /** planta nova que veio no baú (se houver) */
   blueprint?: string | null;
+  /** capítulo cujo diário foi achado (limpou as 6 salas pela 1ª vez no capítulo) */
+  lore?: number | null;
 }
 
 export interface BunkerResult {
@@ -152,5 +156,6 @@ export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, no
   const bpRng = createRng(result.seed ^ 0x27d4eb2d);
   const bpChance = r.chest === 'ouro' ? BALANCE.blueprint.bunkerOuro : r.chest === 'ferro' ? BALANCE.blueprint.bunkerFerro : 0;
   r.blueprint = bpRng() < bpChance ? grantBlueprint(state, tierForZone(result.zone) as Tier, bpRng) : null;
+  r.lore = result.roomsCleared >= TOTAL_ROOMS ? findLore(state, chapterOf(state.maxZone).n) : null;
   return result;
 }
