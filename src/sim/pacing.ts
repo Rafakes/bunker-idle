@@ -18,7 +18,7 @@ import { baseRank, promoteInfo, teamSize } from '../core/roster';
 import { checkCraft } from '../core/synthesis';
 import { autoPick, fusionGroups } from '../core/fusion';
 import { CHEST_TIERS } from '../core/progress';
-import { BUILDINGS, buildCost } from '../core/camp';
+import { BUILDINGS, buildCost, campLevel, canBuild, goldCap, hasMat, itemCap, maxLevelNow } from '../core/camp';
 
 /** Perfis de sorte: herói inicial e quem chega em cada zona (nos baús de herói garantidos). */
 export interface Profile {
@@ -42,6 +42,8 @@ export const PROFILES: Profile[] = [
  * Curva alvo em minutos de jogo ATIVO para o perfil normal: [mínimo, máximo].
  * Mais rápido que o mínimo = fácil demais; mais lento que o máximo = trava.
  */
+export const PACING_HOURS = 12;
+
 export const TARGETS: Record<number, [number, number]> = {
   2: [1, 6],
   // começo rápido de propósito (o jogador não pode ficar parado nos primeiros minutos)
@@ -49,8 +51,9 @@ export const TARGETS: Record<number, [number, number]> = {
   5: [4, 35],
   7: [20, 60],
   10: [40, 100],
-  12: [80, 200],
-  15: [200, 600],
+  // v5 (Base que libera): as zonas 11–15 pedem QG 3, Oficina 3 e Armazém; ficou de propósito mais lento
+  12: [80, 240],
+  15: [200, 720],
 };
 /**
  * O azarado pode levar até isto × o tempo do normal; o sortudo pelo menos isto ×.
@@ -169,6 +172,9 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
       act({ type: 'autoEquip' });
     }
 
+    // mochila cheia: desmonta as sobras
+    if (st.items.length >= itemCap(st) - 2) act({ type: 'dismantleExtras' });
+
     // fabricar
     for (const slot of ['arma', 'armadura', 'acessorio', 'ferramenta'] as const) {
       const best = RECIPES.filter((r) => r.slot === slot && st.blueprints.includes(r.id)).sort((a, b) => (b.level ?? b.tier * 10) - (a.level ?? a.tier * 10))[0];
@@ -206,14 +212,38 @@ export function simulatePacing(profile: Profile, hours: number, seed = 7, probe?
       if (i.goldOk && i.fragsOk && !i.missing.length) act({ type: 'promote', heroId: id });
     }
 
+    // Base que libera: QG sempre que der; Quartel até 5 vagas ou quando trava uma ★; Oficina até o tier das receitas; Armazém quando enche
+    const bld = (id: string) => BUILDINGS.find((b) => b.id === id)!;
+    const starBlocked = st.teamIds.some((id) => atLevelCap(st, id) && !promoteInfo(st, id).quartelOk);
+    const bestTier = Math.max(1, ...RECIPES.filter((r) => st.blueprints.includes(r.id)).map((r) => r.tier));
+    const wanted = [
+      ...(campLevel(st, 'oficina') < bestTier ? ['oficina'] : []),
+      'qg',
+      ...(teamSize(st) < 5 || starBlocked ? ['quartel'] : []),
+      ...(campLevel(st, 'oficina') < 2 ? ['oficina'] : []),
+    ];
+    // guarda ouro para o próximo destravamento (como um jogador faria), em vez de gastar tudo em treino
+    let saving = false;
+    for (const id of wanted) {
+      const b = bld(id);
+      const lvl = campLevel(st, b.id);
+      if (lvl >= maxLevelNow(st, b)) continue;
+      if (canBuild(st, b)) { act({ type: 'build', id }); continue; }
+      const c = buildCost(b, lvl, st.zone);
+      const matsOk = Object.entries(c.materials).every(([m, n]) => hasMat(st.materials, m, n));
+      if (c.gold > goldCap(st)) { if (canBuild(st, bld('armazem'))) act({ type: 'build', id: 'armazem' }); continue; }
+      if (matsOk) saving = true;
+    }
+    if (st.gold >= 0.6 * goldCap(st) && canBuild(st, bld('armazem'))) act({ type: 'build', id: 'armazem' });
+
     // base: Arsenal/Enfermaria quando custam pouco perto de um treino (a base usa os materiais que sobram)
     const weakest = [...st.teamIds].filter((x) => !atLevelCap(st, x)).sort((a, b) => st.heroes[a].level - st.heroes[b].level)[0];
     const bId = st.camp.arsenal <= st.camp.enfermaria ? 'arsenal' : 'enfermaria';
     const bCost = buildCost(BUILDINGS.find((b) => b.id === bId)!, st.camp[bId], st.zone).gold;
-    if (!weakest || bCost <= 3 * trainCost(st, weakest)) act({ type: 'build', id: bId });
+    if (!saving && (!weakest || bCost <= 3 * trainCost(st, weakest))) act({ type: 'build', id: bId });
 
     // treinar o mais fraco
-    for (let k = 0; k < 20; k++) {
+    for (let k = 0; k < 20 && !saving; k++) {
       const id = [...st.teamIds].filter((x) => !atLevelCap(st, x)).sort((a, b) => st.heroes[a].level - st.heroes[b].level)[0];
       if (!id || st.gold < trainCost(st, id)) break;
       act({ type: 'train', heroId: id });

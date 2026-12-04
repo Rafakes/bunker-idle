@@ -1,3 +1,4 @@
+import { BUNKER_RADIO, bunkerOpen, needText } from './camp';
 import { FAMILIES, materialId } from '../data/materials';
 import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
 import { Battle } from './combat';
@@ -81,8 +82,11 @@ export interface BunkerResult {
 }
 
 export function isUnlocked(state: GameState, type: BunkerType) {
-  return state.zone >= type.unlockZone;
+  return bunkerOpen(state, type.id);
 }
+
+/** O que falta para abrir este Bunker ('' se aberto). */
+export const bunkerLock = (state: GameState, type: BunkerType) => (isUnlocked(state, type) ? '' : needText(state, 'radio', BUNKER_RADIO[type.id] ?? 0));
 
 /** Cria a luta do Bunker. Mesmo seed → mesma luta (usado no cálculo e na reprodução). */
 export function createBunkerBattle(state: GameState, seed: number, zone: number, roomHeal = BUNKER_ROOM_HEAL) {
@@ -136,7 +140,7 @@ export function simulateBunker(state: GameState, typeId: BunkerTypeId, seed: num
 export function enterBunker(state: GameState, typeId: BunkerTypeId, rng: Rng, now = Date.now()): BunkerResult {
   if (!state.teamIds.length) throw new Error('Escolha um herói primeiro');
   const type = bunkerType(typeId);
-  if (!isUnlocked(state, type)) throw new Error(`Desbloqueia na zona ${type.unlockZone}`);
+  if (!isUnlocked(state, type)) throw new Error(bunkerLock(state, type));
   if (!canEnterBunker(state, now)) throw new Error('Sem entradas no Bunker hoje');
   const need = bunkerPowerNeeded(bunkerZone(state));
   const have = groupPower(state);

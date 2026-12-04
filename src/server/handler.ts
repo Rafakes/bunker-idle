@@ -19,7 +19,7 @@ import { equippedBy, heroBonus, itemScore } from '../core/items';
 import { currentGoal } from '../core/goals';
 import { canEnterBunker, trainCost, atLevelCap } from '../core/state';
 import { canPromote, teamSize } from '../core/roster';
-import { BUILDINGS, buildCost } from '../core/camp';
+import { BUILDINGS, canBuild, clampCaps, emptyCamp } from '../core/camp';
 import { hasBunkerPower } from '../core/bunker';
 import { checkCraft } from '../core/synthesis';
 import { RECIPES } from '../data/recipes';
@@ -110,7 +110,8 @@ export function sanitizeImport(raw: unknown): GameState {
   s.album = [];
   s.heroChests = 0;
   s.recipeChests = 0;
-  for (const k of Object.keys(s.camp) as (keyof typeof s.camp)[]) s.camp[k] = num(s.camp[k], 3);
+  // a Base só sobe no servidor (o QG depende dos chefes vencidos aqui)
+  s.camp = emptyCamp();
   s.zone = Math.max(1, num(s.zone, 30));
   s.maxZone = s.zone;
   s.wave = Math.max(1, num(s.wave, BALANCE.wavesPerZone));
@@ -147,6 +148,7 @@ export function sanitizeImport(raw: unknown): GameState {
     ]),
   );
   s.lastSeen = Date.now();
+  clampCaps(s);
   return s;
 }
 
@@ -375,12 +377,7 @@ function missed(st: GameState, now = Date.now()) {
     bunkerFree: st.teamIds.length > 0 && st.lastBunkerDay !== todayKey(new Date(now)),
     trainable: team.filter((h) => !atLevelCap(st, h) && trainCost(st, h) <= st.gold).length,
     promotable: team.filter((h) => canPromote(st, h)).length,
-    buildable: BUILDINGS.filter((b) => {
-      const lv = st.camp[b.id] ?? 0;
-      if (lv >= b.max) return false;
-      const c = buildCost(b, lv, st.zone);
-      return c.gold <= st.gold && Object.entries(c.materials).every(([m, n]) => (st.materials[m] ?? 0) >= n);
-    }).map((b) => b.id),
+    buildable: BUILDINGS.filter((b) => canBuild(st, b)).map((b) => b.id),
     craftable: RECIPES.filter((r) => st.blueprints.includes(r.id) && checkCraft(st, r, []).ok).length,
     betterItemsIdle: betterIdle,
     freeSlots: Math.max(0, Math.min(teamSize(st), st.recruited.length) - team.length),

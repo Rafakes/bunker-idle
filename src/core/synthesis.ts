@@ -12,6 +12,7 @@ import type { Item, ItemSlot, Rarity, StatKey, Tier } from '../data/types';
 import { STAT_SCALE } from './items';
 import { weightedPick, type Rng } from './rng';
 import { killGold } from './drops';
+import { craftTier, itemCap, needText } from './camp';
 
 /** Atributo principal de cada tipo de item. */
 export const SLOT_STAT: Record<ItemSlot, StatKey> = {
@@ -101,12 +102,19 @@ export interface CraftCheck {
   known: boolean;
   missing: { id: string; need: number; have: number }[];
   goldMissing: number;
+  /** Oficina não chega ao tier da receita: texto do que falta */
+  locked: string;
 }
+
+type CampLike = Parameters<typeof needText>[0];
 
 interface CraftState {
   gold: number;
   materials: Record<string, number>;
   blueprints: string[];
+  /** Base (ausente em testes antigos: sem trava de Oficina) */
+  camp?: CampLike['camp'];
+  maxZone?: number;
 }
 
 /** O que falta para fabricar (para a interface explicar porque o botão está desligado). */
@@ -118,7 +126,8 @@ export function checkCraft(state: CraftState, recipe: Recipe, catalystIds: strin
     .filter((m) => m.have < m.need);
   const goldMissing = Math.max(0, recipe.gold - state.gold);
   const known = state.blueprints.includes(recipe.id);
-  return { ok: known && missing.length === 0 && goldMissing === 0, known, missing, goldMissing };
+  const locked = state.camp && recipe.tier > craftTier(state as CampLike) ? needText(state as CampLike, 'oficina', recipe.tier) : '';
+  return { ok: known && !locked && missing.length === 0 && goldMissing === 0, known, missing, goldMissing, locked };
 }
 
 /** Fabrica: valida, gasta e devolve o item. */
@@ -127,6 +136,8 @@ export function craft(state: CraftState & { items: Item[]; pity: number }, recip
   if (catalystIds.length > MAX_CATALYSTS) throw new CraftError(`Máximo ${MAX_CATALYSTS} catalisadores`);
   const check = checkCraft(state, recipe, catalystIds);
   if (!check.known) throw new CraftError('Ainda não tem esta planta');
+  if (check.locked) throw new CraftError(check.locked);
+  if (state.camp && state.items.length >= itemCap(state as CampLike)) throw new CraftError('Mochila cheia — funda ou desmonte itens, ou suba o Armazém');
   if (check.missing.length) throw new CraftError('Materiais insuficientes');
   if (check.goldMissing) throw new CraftError('Ouro insuficiente');
   rarityWeights(catalystIds); // valida catalisadores

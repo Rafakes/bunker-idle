@@ -147,7 +147,7 @@ describe('servidor', () => {
     const a = handleRequest(null, { op: 'sync', localState: hacked }, T0, rand);
     expect(a.row.state.credits).toBe(0);
     expect(a.row.state.zone).toBe(30);
-    expect(a.row.state.gold).toBe(1_000_000);
+    expect(a.row.state.gold).toBe(25_000); // limite do Armazém Nv1
     expect(a.row.state.bunkerKeys).toBe(3);
     expect(a.row.imported).toBe(true);
   });

@@ -5,6 +5,7 @@
  *   raridade ganha +10% de chance ("sorte acumulada"), que zera ao dar certo.
  * - Itens aprimorados (+N) podem entrar, mas o resultado volta a +0.
  */
+import { canFuseHere, FUSE_OFICINA, needText } from './camp';
 import { RARITY_ORDER } from '../data/balance';
 import { materialId } from '../data/materials';
 import { recipeById, recipeFor } from '../data/recipes';
@@ -33,7 +34,11 @@ export interface FusionState extends Inventory {
   gold: number;
   materials: Record<string, number>;
   fusionLuck?: Partial<Record<Rarity, number>>;
+  /** Base: Fundir pede Oficina Nv2 (ausente em testes antigos) */
+  camp?: GameStateLike['camp'];
+  maxZone?: number;
 }
+type GameStateLike = Parameters<typeof needText>[0];
 
 export class FusionError extends Error {}
 
@@ -55,6 +60,7 @@ export function fusionCost(items: Item[]) {
 
 /** Confere se dá para fundir estes 3 itens; devolve os itens e o custo. */
 export function checkFusion(state: FusionState, uids: string[]) {
+  if (state.camp && !canFuseHere(state as GameStateLike)) throw new FusionError(needText(state as GameStateLike, 'oficina', FUSE_OFICINA));
   if (uids.length !== 3 || new Set(uids).size !== 3) throw new FusionError('Escolha 3 itens diferentes');
   const items = uids.map((u) => state.items.find((i) => i.uid === u));
   if (items.some((i) => !i)) throw new FusionError('Item não existe');

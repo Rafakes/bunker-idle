@@ -14,7 +14,9 @@ import { autoPick, fusionChance, fusionCost, fusionGroups, nextRarity } from '..
 import { equip as equipItem, equippedBy, extraItems, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
 import { atLevelCap, groupPower, heroDef, heroMult, heroPower, powerIf, todayKey, trainCost, type GameState } from '../core/state';
 import { canPromote, heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
-import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
+import { BUILDINGS, buildCost, campLevel, canBuild, goldCap, itemCap, lockPath, matCap, matHave, maxLevelNow, needText, teamSlotsAt, type Building } from '../core/camp';
+import { bunkerLock } from '../core/bunker';
+import { enhanceLock } from '../core/enhance';
 import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
 import { CHEST_CAP, CHEST_TIERS, MISSION_TEXT, missionIcon, totalChests } from '../core/progress';
 import { sfx } from '../game/sfx';
@@ -81,7 +83,11 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
 
   // Fila da batalha: o 1º apanha. Desenhada da direita (frente, perto dos zumbis) para a esquerda.
   const strip = Array.from({ length: BALANCE.team.full }, (_, i) => {
-    if (i >= slots) return `<div class="slot-big locked">${icon('lock', 22)}<small>Zona ${BALANCE.team.fullAtZone}</small></div>`;
+    if (i >= slots) {
+      let lv = 1;
+      while (teamSlotsAt(lv) < i + 1) lv++;
+      return `<div class="slot-big locked">${icon('lock', 22)}<small>🪖 Quartel Nv${lv}</small></div>`;
+    }
     const id = state.teamIds[i];
     const h = id ? heroDef(id) : undefined;
     if (!h) return `<div class="slot-big empty"><b>+</b><small>Vaga</small></div>`;
@@ -252,7 +258,7 @@ function openPromote(ctx: PanelCtx, heroId: string, back?: () => void) {
       return `<li class="${have < n ? 'missing' : ''}"><span>${materialIcon(mat.family, mat.tier, 16)} ${mat.name}</span><b>${fmt(have)}/${fmt(n)}</b></li>`;
     })
     .join('');
-  const ok = i.goldOk && i.fragsOk && !i.missing.length;
+  const ok = i.goldOk && i.fragsOk && !i.missing.length && i.quartelOk;
   const now = heroPower(ctx.state, heroId);
   const after = powerIf(ctx.state, (s) => { s.heroes[heroId].rank = i.rank + 1; }, heroId);
   const potential = powerIf(ctx.state, (s) => { s.heroes[heroId].rank = i.rank + 1; s.heroes[heroId].level = i.cap + 20; }, heroId);
@@ -273,7 +279,8 @@ function openPromote(ctx: PanelCtx, heroId: string, back?: () => void) {
        ${i.cost.fragments ? `<li class="${i.fragsOk ? '' : 'missing'}"><span>🧩 Fragmentos</span><b>${i.frags}/${i.cost.fragments}</b></li>` : ''}
        ${rows}
      </ul>
-     <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : !i.fragsOk ? 'Faltam fragmentos 🧩' : 'Falta material ou ouro'}</button>
+     ${i.quartelOk ? '' : `<p class="lock-note">${icon('lock', 14)} ${i.quartelNeed}</p>`}
+     <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : !i.quartelOk ? '🔒 Suba o Quartel' : !i.fragsOk ? 'Faltam fragmentos 🧩' : 'Falta material ou ouro'}</button>
      <button id="promo-back">Voltar</button>`,
     (box) => {
       const done = back ?? (() => openHero(ctx, heroId));
@@ -325,6 +332,7 @@ function openSlotPicker(ctx: PanelCtx, heroId: string, slot: ItemSlot) {
           gold: () => ctx.state.gold,
           have: (id) => ctx.state.materials[id] ?? 0,
           run: () => act({ type: 'enhance', uid }),
+          lock: (it) => enhanceLock(ctx.state, it),
           onClose: () => openSlotPicker(ctx, heroId, slot),
         });
       });
@@ -342,11 +350,11 @@ function renderForge(el: HTMLElement, ctx: PanelCtx) {
   const s = ctx.state;
   const canCraft = RECIPES.filter((r) => s.blueprints.includes(r.id) && !isWeakRecipe(s.blueprints, r) && checkCraft(s, r).ok).length;
   const matCount = Object.values(s.materials).filter((n) => n > 0).length;
-  const canFuse = fusionGroups(s).length;
+  const canFuse = needText(s, 'oficina', 2) ? 0 : fusionGroups(s).length;
   el.innerHTML = `<div class="seg seg4">
       <button data-sub="synth" class="${forgeSub === 'synth' ? 'active' : ''}">${icon('hammer', 18)} Fabricar${canCraft ? ` <i class="dot-n">${canCraft}</i>` : ''}</button>
-      <button data-sub="fuse" class="${forgeSub === 'fuse' ? 'active' : ''}">✨ Fundir${canFuse ? ` <i class="dot-n">${canFuse}</i>` : ''}</button>
-      <button data-sub="items" class="${forgeSub === 'items' ? 'active' : ''}">${icon('sword', 18, RARITY_TINT.raro)} Itens <small>${s.items.length}</small></button>
+      <button data-sub="fuse" class="${forgeSub === 'fuse' ? 'active' : ''}">${needText(s, 'oficina', 2) ? icon('lock', 14) : '✨'} Fundir${canFuse ? ` <i class="dot-n">${canFuse}</i>` : ''}</button>
+      <button data-sub="items" class="${forgeSub === 'items' ? 'active' : ''}">${icon('sword', 18, RARITY_TINT.raro)} Itens <small class="${s.items.length >= itemCap(s) ? 'bad' : ''}">${s.items.length}/${itemCap(s)}</small></button>
       <button data-sub="materials" class="${forgeSub === 'materials' ? 'active' : ''}">${icon('gear', 18, TIER_TINT[1])} Materiais <small>${matCount}</small></button>
     </div><div id="forge-body"></div>`;
   el.querySelectorAll<HTMLButtonElement>('[data-sub]').forEach((b) =>
@@ -363,6 +371,11 @@ function renderFuse(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
   const order = (r: string) => -['comum', 'incomum', 'raro', 'epico'].indexOf(r);
   const groups = fusionGroups(state).sort((a, b) => order(a[0].rarity) - order(b[0].rarity) || SLOTS.indexOf(a[0].slot) - SLOTS.indexOf(b[0].slot));
+  const fuseLock = needText(state, 'oficina', 2);
+  if (fuseLock) {
+    el.innerHTML = `<div class="empty-state">${icon('lock', 40)}<p><b>Fundir está trancado</b><br>${fuseLock}</p></div>`;
+    return;
+  }
   const intro = `${why('Raridade maior = atributos maiores (Raro ≈ 1,7×, Épico ≈ 2,3× do Comum). Fundir transforma repetidos em raridade melhor.')}<p class="hint">3 itens do <b>mesmo tipo</b> e <b>mesma raridade</b> → 1 da raridade seguinte. Se falhar, o <b>melhor volta</b> e a próxima ganha <b>+10%</b>.</p>`;
   if (!groups.length) {
     el.innerHTML = `${intro}<div class="empty-state">✨<p>Nenhum grupo de 3 ainda.<br>Fabrique itens repetidos ou ganhe nos baús e no Bunker.</p></div>`;
@@ -424,12 +437,14 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
         : `<button id="extras-ask">♻️ Desmontar sobras (${extras})</button>`}
         <small>Fica com os 5 melhores de cada tipo, os equipados, os aprimorados e épicos+.${fusionGroups(state).length ? ' <b>Dica: antes, veja ✨ Fundir.</b>' : ''}</small></div>`
     : '';
-  el.innerHTML = `${why('<b>⬆️ Aprimorar</b>: cada +1 dá +10% nos atributos do item (até +10). Comece pela arma de quem mais bate.')}${extrasBtn}${slotChips('filter', itemFilter, `Todos (${state.items.length})`)}
+  const full = state.items.length >= itemCap(state) ? `<p class="lock-note">🎒 Mochila cheia (${state.items.length}/${itemCap(state)}) — itens novos fracos viram ouro. Funda, desmonte ou suba o 📦 Armazém.</p>` : '';
+  el.innerHTML = `${full}${why('<b>⬆️ Aprimorar</b>: cada +1 dá +10% nos atributos do item. A 🔨 Oficina decide até que + dá. Comece pela arma de quem mais bate.')}${extrasBtn}${slotChips('filter', itemFilter, `Todos (${state.items.length})`)}
     ${items.length
       ? `<div class="cards">${items.map((item) => {
           const owner = equippedBy(state, item.uid);
           const info = enhanceInfo(item);
-          const enh = `<button class="${info.maxed ? '' : 'gold'}" data-enhance="${item.uid}" ${info.maxed ? 'disabled' : ''}>${info.maxed ? 'Máx. +10' : `⬆️ +${info.plus + 1}`}</button>`;
+          const locked = !info.maxed && !!enhanceLock(state, item);
+          const enh = `<button class="${info.maxed || locked ? '' : 'gold'}" data-enhance="${item.uid}" ${info.maxed ? 'disabled' : ''}>${info.maxed ? 'Máx. +10' : locked ? `${icon('lock', 12)} +${info.plus + 1}` : `⬆️ +${info.plus + 1}`}</button>`;
           const second = owner
             ? `<button disabled>Com ${heroDef(owner)?.name}</button>`
             : confirmDismantle === item.uid
@@ -453,6 +468,7 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
         gold: () => ctx.state.gold,
         have: (id) => ctx.state.materials[id] ?? 0,
         run: () => act({ type: 'enhance', uid }),
+        lock: (it) => enhanceLock(ctx.state, it),
       });
     }),
   );
@@ -563,7 +579,7 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
     const check = checkCraft(state, recipe, catalysts);
     const chances = rarityChances(catalysts);
     const essences = MATERIALS.filter((m) => m.family === 'essencia' && (state.materials[m.id] ?? 0) - catalysts.filter((x) => x === m.id).length > 0);
-    const reason = check.missing.length ? 'Falta material' : check.goldMissing ? `Falta ${fmt(check.goldMissing)} de ouro` : '';
+    const reason = check.locked ? '🔒 Suba a Oficina' : check.missing.length ? 'Falta material' : check.goldMissing ? `Falta ${fmt(check.goldMissing)} de ouro` : '';
     const weak = isWeakRecipe(state.blueprints, recipe);
     const strongCats = catalysts.filter((id) => (materialById(id)?.tier ?? 1) >= 2);
     wasteConfirm = weak && strongCats.length > 0;
@@ -592,6 +608,8 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
         </div>
       </div>
       ${weakNote}
+      ${check.locked ? `<p class="lock-note">${icon('lock', 14)} T${recipe.tier}: ${check.locked}</p>` : ''}
+      ${state.items.length >= itemCap(state) ? `<p class="lock-note">🎒 Mochila cheia (${state.items.length}/${itemCap(state)}) — funda, desmonte ou suba o 📦 Armazém.</p>` : ''}
       <button id="do-craft" class="${wasteConfirm ? '' : 'gold'} wide big-btn" ${check.ok ? '' : 'disabled'}>${check.ok ? `${icon('hammer', 20)} ${wasteConfirm ? 'Fabricar mesmo assim' : 'Fabricar'}` : reason}</button>
       <small class="muted center block">Épico garantido em ${BALANCE.synth.pityEpicAfter - state.pity} fabricações</small>
     </div>`;
@@ -602,10 +620,11 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
     ${slotChips('rfilter', synthFilter, 'Todas')}
     <div class="recipe-grid">${list.map((r) => {
       if (!state.blueprints.includes(r.id)) return `<div class="recipe-tile locked">${icon('lock', 26)}<small>${SLOT_LABEL[r.slot]} T${r.tier}</small></div>`;
+      const tierLock = !!checkCraft(state, r).locked;
       const weakR = isWeakRecipe(state.blueprints, r);
       const ok = checkCraft(state, r).ok && !weakR;
       return `<button class="recipe-tile ${r.id === selectedRecipe ? 'active' : ''} ${ok ? 'can' : ''} ${weakR ? 'weak' : ''}" data-recipe="${r.id}">
-        ${ok ? '<i class="tag-ok">✓</i>' : ''}${slotIcon(r.slot, tierTint(r), 32)}<small>${r.name}</small>${weakR ? '<i class="weak-tag">fraco</i>' : ''}</button>`;
+        ${ok ? '<i class="tag-ok">✓</i>' : ''}${slotIcon(r.slot, tierTint(r), 32)}<small>${r.name}</small>${weakR ? '<i class="weak-tag">fraco</i>' : ''}${tierLock ? `<i class="weak-tag lock-tag">🔒T${r.tier}</i>` : ''}</button>`;
     }).join('')}</div>
     <p class="hint">Receitas novas saem de ${chestIcon('receitas', 16)} baús de receitas.</p>
     ${why('Itens deixam os heróis mais fortes (+PP). Receita de tier maior = item de nível maior. <b>Essência</b> como catalisador aumenta a chance de raridade alta.')}`;
@@ -756,7 +775,7 @@ function renderBunker(el: HTMLElement, { state, startBunker, bunkerRunning }: Pa
         <div class="b-text"><b>${t.name}</b><small>${t.focus}</small></div>
         ${open
           ? `<button class="gold" data-bunker="${t.id}" ${entry && strong && !running ? '' : 'disabled'}>${running ? 'Em curso…' : !strong ? `${icon('lock', 14)} PP baixo` : entry ? `Entrar · ${entry}` : 'Sem entradas'}</button>`
-          : `<button disabled>${icon('lock', 14)} Zona ${t.unlockZone}</button>`}
+          : `<button disabled class="lock-btn">${icon('lock', 14)} ${bunkerLock(state, t)}</button>`}
       </div>`;
     }).join('')}</div>
     ${!entry ? '<p class="hint">Nova entrada grátis à meia-noite (Brasília). Chaves caem raramente dos zumbis.</p>' : ''}`;
@@ -769,15 +788,77 @@ const BUILD_ICON: Record<string, string> = {
   arsenal: icon('sword', 36, RARITY_TINT.lendario),
   enfermaria: icon('heart', 36),
   radio: icon('chip', 36, TIER_TINT[3]),
-  deposito: icon('chest', 36, ['#b07a40', '#6a4520']),
+  armazem: icon('chest', 36, ['#b07a40', '#6a4520']),
+  oficina: icon('hammer', 36),
 };
+
+/** Linha de custo: ouro + material (tiers acima também servem). */
+function costLine(state: GameState, b: Building, lv: number) {
+  const cost = buildCost(b, lv, state.zone);
+  const cap = goldCap(state);
+  const mats = Object.entries(cost.materials).map(([m, n]) => {
+    const mt = materialById(m)!;
+    const have = matHave(state.materials, m);
+    return `<span class="${have >= n ? '' : 'bad'}">${materialIcon(mt.family, mt.tier, 12)}${fmt(have)}/${fmt(n)}</span>`;
+  });
+  const goldTxt = `<span class="${state.gold >= cost.gold ? '' : 'bad'}">${coin(cost.gold, 12)}</span>`;
+  const overCap = cost.gold > cap ? `<small class="lock-note">📦 Custa mais do que o Armazém guarda (${fmt(cap)}) — suba o Armazém</small>` : '';
+  return `<small class="muted cost-line">${goldTxt} · ${mats.join(' ')} <i>(ou tier melhor)</i></small>${overCap}`;
+}
+
+/** O que o próximo QG libera nos outros prédios. */
+function qgUnlocks(lv: number) {
+  return BUILDINGS.filter((x) => x.id !== 'qg' && (x.maxByQg[lv] ?? 0) > (x.maxByQg[lv - 1] ?? 0))
+    .map((x) => `${x.icon} ${x.name} até Nv${x.maxByQg[lv]}`)
+    .join(' · ');
+}
+
+function buildingCard(state: GameState, b: Building) {
+  const lv = campLevel(state, b.id);
+  const cap = maxLevelNow(state, b);
+  const maxed = lv >= b.max;
+  const blocked = !maxed && lv >= cap;
+  const ok = canBuild(state, b);
+  const lock = blocked ? lockPath(state, b, lv + 1) : '';
+  const isQg = b.id === 'qg';
+  const now = isQg ? `Capítulos vencidos: ${lv - 1}` : lv > 0 ? b.effect(lv) : 'Não construído';
+  const next = maxed ? '' : isQg ? `🔓 ${qgUnlocks(lv) || 'tudo no máximo'}` : `→ <b class="up">${b.effect(lv + 1)}</b>`;
+  return `<div class="building ${ok ? 'can' : ''} ${blocked ? 'blocked' : ''} ${isQg ? 'qg' : ''}">
+    <span class="b-icon">${BUILD_ICON[b.id] ?? b.icon}</span>
+    <div class="b-body">
+      <b>${b.name} <small>Nv ${lv}${isQg ? `/${b.max}` : `/${cap}${cap < b.max ? ` <i class="muted">(máx. ${b.max})</i>` : ''}`}</small></b>
+      <small>${now}</small>
+      ${next ? `<small>${next} ${maxed || isQg ? '' : buildWhy(state, b.id)}</small>` : ''}
+      <div class="bar"><i style="width:${(lv / b.max) * 100}%"></i></div>
+      ${maxed ? '' : blocked ? `<small class="lock-note">${icon('lock', 12)} ${lock || 'Suba o QG'}</small>` : costLine(state, b, lv)}
+    </div>
+    <button data-build="${b.id}" class="${ok ? 'gold' : ''}" ${ok ? '' : 'disabled'}>${maxed ? 'Máx.' : blocked ? icon('lock', 18) : icon('up', 18)}</button>
+  </div>`;
+}
 
 function renderCamp(el: HTMLElement, ctx: PanelCtx) {
   const { state, act } = ctx;
   const p = state.prestige;
   const best = Math.max(p.runBest, state.zone);
   const gain = medalsFor(best);
+  const gCap = goldCap(state);
+  const mCap = matCap(state);
+  const fullMats = Object.values(state.materials).filter((n) => n >= mCap).length;
+  const iCap = itemCap(state);
+  const unlockers = BUILDINGS.filter((b) => ['qg', 'oficina', 'quartel', 'armazem', 'radio'].includes(b.id));
+  const bonus = BUILDINGS.filter((b) => !unlockers.includes(b));
   el.innerHTML = `
+    <div class="section-head"><h2>${icon('house', 20)} Base</h2></div>
+    ${why('Cada prédio <b>libera</b> algo. O 🏛️ <b>QG</b> só sobe vencendo o <b>chefe de cada capítulo</b> — e decide até onde os outros sobem.')}
+    <div class="storage">
+      <span class="${state.gold >= gCap * 0.98 ? 'bad' : ''}">${icon('coin', 16)} ${fmt(state.gold)}/${fmt(gCap)}</span>
+      <span class="${fullMats ? 'bad' : ''}">${icon('gear', 16, TIER_TINT[1])} ${fmt(mCap)} por material${fullMats ? ` · ${fullMats} cheio${fullMats > 1 ? 's' : ''}` : ''}</span>
+      <span class="${state.items.length >= iCap ? 'bad' : ''}">🎒 ${state.items.length}/${iCap} itens</span>
+      <span>🌙 ${campLevel(state, 'armazem') + 6}h fora</span>
+    </div>
+    <div class="buildings">${unlockers.map((b) => buildingCard(state, b)).join('')}</div>
+    <div class="section-head"><h2>💪 Bônus da equipe</h2></div>
+    <div class="buildings">${bonus.map((b) => buildingCard(state, b)).join('')}</div>
     <div class="evac">
       <div class="evac-head">${icon('medal', 40)}
         <div><b>Evacuação</b>
@@ -785,27 +866,7 @@ function renderCamp(el: HTMLElement, ctx: PanelCtx) {
       </div>
       <small class="muted">Recomeça na zona 1 com bônus para sempre. Mantém itens, ★, Base, heróis, receitas e baús.</small>
       <button id="evac-go" class="${gain ? 'gold' : ''}" ${gain ? '' : 'disabled'}>${gain ? `🚁 Evacuar → +${gain} 🎖️` : `${icon('lock', 14)} Chegue à zona ${EVAC_MIN_ZONE}`}</button>
-    </div>
-    <div class="section-head"><h2>${icon('house', 20)} Melhorias do bunker</h2></div>
-    ${why('Melhorias <b>permanentes</b> para a equipe inteira — continuam até depois de evacuar.')}
-    <div class="buildings">${BUILDINGS.map((b) => {
-      const lv = state.camp[b.id] ?? 0;
-      const maxed = lv >= b.max;
-      const cost = buildCost(b, lv, state.zone);
-      const mats = Object.entries(cost.materials);
-      const ok = !maxed && state.gold >= cost.gold && mats.every(([m, n]) => (state.materials[m] ?? 0) >= n);
-      return `<div class="building ${ok ? 'can' : ''}">
-        <span class="b-icon">${BUILD_ICON[b.id] ?? b.icon}</span>
-        <div class="b-body">
-          <b>${b.name} <small>Nv ${lv}/${b.max}</small></b>
-          <small>${b.effect(lv)}${maxed ? '' : ` → <b class="up">${b.effect(lv + 1)}</b>`} ${maxed ? '' : buildWhy(state, b.id)}</small>
-          <div class="bar"><i style="width:${(lv / b.max) * 100}%"></i></div>
-          ${maxed ? '' : `<small class="muted">${coin(cost.gold, 12)} · ${mats.map(([m, n]) => { const mt = materialById(m)!; return `${materialIcon(mt.family, mt.tier, 12)}${fmt(state.materials[m] ?? 0)}/${fmt(n)}`; }).join(' ')}</small>`}
-        </div>
-        <button data-build="${b.id}" class="${ok ? 'gold' : ''}" ${ok ? '' : 'disabled'}>${maxed ? 'Máx.' : icon('up', 18)}</button>
-      </div>`;
-    }).join('')}</div>
-    <p class="hint">Limite offline atual: ${offlineHours(state)}h</p>`;
+    </div>`;
   el.querySelector('#evac-go')?.addEventListener('click', () => openEvacuate(ctx, gain, best));
   el.querySelectorAll<HTMLButtonElement>('[data-build]').forEach((b) => b.addEventListener('click', () => void act({ type: 'build', id: b.dataset.build! })));
 }
@@ -813,8 +874,6 @@ function renderCamp(el: HTMLElement, ctx: PanelCtx) {
 /** O que cada construção dá, em termos que o jogador sente. */
 function buildWhy(state: GameState, id: string) {
   if (id === 'arsenal' || id === 'enfermaria') return ppGain(powerIf(state, (s) => { s.camp[id] = (s.camp[id] ?? 0) + 1; }) - groupPower(state));
-  if (id === 'radio') return '<i class="muted">· mais baús e chaves</i>';
-  if (id === 'deposito') return '<i class="muted">· ganha por mais tempo fora</i>';
   return '';
 }
 
@@ -823,15 +882,10 @@ function openEvacuate(ctx: PanelCtx, gain: number, best: number) {
   const after = s.prestige.medals + gain;
   // O ouro some ao evacuar, mas ★ e Base ficam: avisa o que dá para comprar antes.
   const promos = s.recruited.filter((id) => canPromote(s, id)).map((id) => heroDef(id)!);
-  const builds = BUILDINGS.filter((b) => {
-    const lv = s.camp[b.id] ?? 0;
-    if (lv >= b.max) return false;
-    const c = buildCost(b, lv, s.zone);
-    return s.gold >= c.gold && Object.entries(c.materials).every(([m, n]) => (s.materials[m] ?? 0) >= n);
-  });
+  const builds = BUILDINGS.filter((b) => canBuild(s, b));
   const warn = promos.length || builds.length
     ? `<div class="evac-warn">⚠️ Você vai perder <b>${fmt(s.gold)} de ouro</b>. Gaste antes no que <b>fica para sempre</b>:
-         <ul>${promos.map((h) => `<li>★ Promover <b>${h.name}</b></li>`).join('')}${builds.map((b) => `<li>${b.icon} ${b.name} Nv ${(s.camp[b.id] ?? 0) + 1}</li>`).join('')}</ul>
+         <ul>${promos.map((h) => `<li>★ Promover <b>${h.name}</b></li>`).join('')}${builds.map((b) => `<li>${b.icon} ${b.name} Nv ${campLevel(s, b.id) + 1}</li>`).join('')}</ul>
          <div class="row2">${promos.length ? `<button id="evac-promo" class="gold">★ Promover ${promos[0].name}</button>` : ''}${builds.length ? `<button id="evac-build" class="gold">${builds[0].icon} Construir</button>` : ''}</div>
        </div>`
     : '';
@@ -874,7 +928,7 @@ function openEvacuate(ctx: PanelCtx, gain: number, best: number) {
 // ───────────────────────── Offline ─────────────────────────
 
 export function offlineSummaryHtml(r: {
-  seconds: number; kills: number; gold: number; keys: number; materials: Record<string, number>; leveled: string[]; limitHours?: number;
+  seconds: number; kills: number; gold: number; keys: number; materials: Record<string, number>; leveled: string[]; limitHours?: number; lostGold?: number;
 }) {
   const h = Math.floor(r.seconds / 3600);
   const m = Math.round((r.seconds % 3600) / 60);
@@ -887,12 +941,13 @@ export function offlineSummaryHtml(r: {
   const names = r.leveled.map((id) => HEROES.find((x) => x.id === id)?.name).filter(Boolean).join(', ');
   return `
     <h2>Enquanto você estava fora</h2>
-    <p class="muted">${h > 0 ? `${h}h ` : ''}${m}min · limite ${r.limitHours ?? BALANCE.offlineMaxHours}h</p>
+    <p class="muted">${h > 0 ? `${h}h ` : ''}${m}min · limite ${r.limitHours ?? BALANCE.offlineMaxHours}h (📦 Armazém)</p>
     <div class="big-gains">
       <span>🧟<b>${fmt(r.kills)}</b><small>abatidos</small></span>
       <span>${icon('coin', 28)}<b>+${fmt(r.gold)}</b><small>ouro</small></span>
       ${r.keys > 0 ? `<span>${icon('key', 28)}<b>+${r.keys}</b><small>chave</small></span>` : ''}
     </div>
+    ${r.lostGold ? `<p class="lock-note">📦 Armazém cheio: <b>${fmt(r.lostGold)}</b> de ouro não coube. Suba o Armazém na Base.</p>` : ''}
     ${mats ? `<div class="mat-grid small">${mats}</div>` : ''}
     ${names ? `<p>${icon('up', 16)} Subiram de nível: <b>${names}</b></p>` : ''}
     <button id="close-offline" class="gold wide">Coletar</button>`;

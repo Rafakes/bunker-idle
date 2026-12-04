@@ -1,11 +1,11 @@
 /**
  * Relatório de ritmo: simula os 3 perfis de sorte e compara com a curva alvo.
- * Uso: npx tsx scripts/pacing.ts [horas=10]   (grava docs/pacing.json)
+ * Uso: npx tsx scripts/pacing.ts [horas=PACING_HOURS]   (grava docs/pacing.json)
  */
 import { writeFileSync } from 'node:fs';
-import { PROFILES, PACING_SEEDS, medianPacing, checkPacing, checkSpread } from '../src/sim/pacing';
+import { PROFILES, PACING_SEEDS, medianPacing, checkPacing, checkSpread, PACING_HOURS } from '../src/sim/pacing';
 
-const HOURS = Number(process.argv[2] ?? 10);
+const HOURS = Number(process.argv[2] ?? PACING_HOURS);
 const SEEDS = PACING_SEEDS;
 
 const results = PROFILES.map((p) => medianPacing(p, HOURS, SEEDS));

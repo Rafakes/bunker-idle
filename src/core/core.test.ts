@@ -240,8 +240,10 @@ describe('bunker (Fase 3)', () => {
     expect(() => enterBunker(s, 'militar', createRng(3))).toThrow();
   });
 
-  it('bunker bloqueado até a zona certa', () => {
-    expect(() => enterBunker(newGame(), 'central', createRng(1))).toThrow();
+  it('Bunker Central fechado sem Rádio Nv3', () => {
+    const s = newGame();
+    s.camp.radio = 2;
+    expect(() => enterBunker(s, 'central', createRng(1))).toThrow(/Rádio Nv3/);
   });
 
   it('sem o PP mínimo não entra (e não gasta a entrada)', () => {
@@ -417,7 +419,9 @@ describe('heróis e Base (etapa 3)', () => {
     openStarterChest(s, createRng(3));
     expect(() => openStarterChest(s, createRng(4))).toThrow('Já abriu');
     expect(teamSize(s)).toBe(3);
-    s.maxZone = 10;
+    s.camp.quartel = 2;
+    expect(teamSize(s)).toBe(4);
+    s.camp.quartel = 3;
     expect(teamSize(s)).toBe(5);
   });
 
@@ -456,7 +460,8 @@ describe('heróis e Base (etapa 3)', () => {
 
   it('construir sobe o nível, gasta ouro e materiais e dá bônus', () => {
     const s = newGame();
-    const arsenal = BUILDINGS[0];
+    s.camp.arsenal = 0;
+    const arsenal = BUILDINGS.find((b) => b.id === 'arsenal')!;
     s.gold = buildCost(arsenal, 0).gold;
     s.materials.metal_t1 = 10;
     build(s, 'arsenal');
@@ -569,8 +574,11 @@ describe('melhorias da avaliação', () => {
     expect(extraItems(s)).toHaveLength(0);
   });
 
-  it('objetivos novos só no fim da lista (saves guardam o índice)', () => {
-    expect(GOALS[12].text).toContain('zona 10');
+  it('objetivos ensinam a Base na ordem (v5 zerou os saves)', () => {
+    const at = (t: string) => GOALS.findIndex((g) => g.text.includes(t));
+    expect(at('QG')).toBeGreaterThan(at('zona 5'));
+    expect(at('Oficina')).toBeGreaterThan(at('QG'));
+    expect(at('zona 10')).toBeLessThan(at('Equipe completa'));
     expect(GOALS.some((g) => g.tab === 'camp')).toBe(true);
   });
 
@@ -715,8 +723,8 @@ describe('campanha', () => {
   it('chefe de capítulo é mais forte que um chefe comum (fora do Bunker)', () => {
     const team = teamWithLevels(newGame());
     const boss = (zone: number) => new Battle({ team, zone, wave: 10, rng: createRng(1) }).zombies[0];
-    const b14 = boss(14), b15 = boss(15);
-    expect(b15.maxHp / b14.maxHp).toBeGreaterThan(BALANCE.zombieHpGrowth * 1.2);
+    const b19 = boss(19), b20 = boss(20);
+    expect(b20.maxHp / b19.maxHp).toBeGreaterThan(BALANCE.zombieHpGrowth * 1.2);
   });
 });
 
@@ -768,5 +776,62 @@ describe('álbum', () => {
     s.heroChests = 300;
     const rng = createRng(5);
     for (let i = 0; i < 300; i++) expect(openHC(s, rng).heroId).not.toBe(SECRET_HERO);
+  });
+});
+
+import { campLevel, clampCaps, goldCap, itemCap, lockPath, maxLevelNow, needText } from './camp';
+import { checkCraft as checkCraft2 } from './synthesis';
+
+describe('Base que libera (v5)', () => {
+  const fresh = () => {
+    const s = newGame();
+    for (const b of BUILDINGS) s.camp[b.id] = b.start;
+    return s;
+  };
+
+  it('conta nova: QG 1, Oficina 1, Quartel 1 (3 vagas), Armazém 1, Rádio 0', () => {
+    const s = fresh();
+    expect(campLevel(s, 'qg')).toBe(1);
+    expect(teamSize(s)).toBe(3);
+    expect(goldCap(s)).toBe(25_000);
+  });
+
+  it('QG só sobe depois do chefe de capítulo; os outros param no teto do QG', () => {
+    const s = fresh();
+    s.maxZone = 5;
+    const qg = BUILDINGS.find((b) => b.id === 'qg')!;
+    const of = BUILDINGS.find((b) => b.id === 'oficina')!;
+    expect(maxLevelNow(s, qg)).toBe(1);
+    expect(maxLevelNow(s, of)).toBe(1);
+    expect(lockPath(s, of, 2)).toMatch(/QG Nv2.*Açougueiro/);
+    s.maxZone = 6;
+    expect(maxLevelNow(s, qg)).toBe(2);
+    s.gold = 25_000;
+    s.materials.essencia_t2 = 50;
+    s.zone = 6;
+    build(s, 'qg');
+    expect(maxLevelNow(s, of)).toBe(2);
+  });
+
+  it('Oficina trava receitas acima do tier e a fusão', () => {
+    const s = fresh();
+    s.blueprints.push('besta');
+    s.gold = 20_000;
+    s.materials = { metal_t2: 50, eletronica_t2: 50, tecido_t2: 50 };
+    const c = checkCraft2(s, recipeById('besta')!);
+    expect(c.ok).toBe(false);
+    expect(c.locked).toMatch(/Oficina Nv2/);
+    expect(needText(s, 'oficina', 1)).toBe('');
+  });
+
+  it('Armazém corta ouro, materiais e itens a mais', () => {
+    const s = fresh();
+    s.gold = 1e9;
+    s.materials = { metal_t1: 5000 };
+    for (let i = 0; i < 40; i++) s.items.push({ uid: `i${i}`, slot: 'arma', rarity: 'comum', level: 4, stats: { atk: 1 } });
+    clampCaps(s);
+    expect(s.items.length).toBe(itemCap(s));
+    expect(s.gold).toBe(goldCap(s));
+    expect(s.materials.metal_t1).toBe(100);
   });
 });

@@ -4,6 +4,7 @@
  * - Herói repetido no baú vira fragmentos desse herói, pedidos na promoção ★.
  * - Cada ★ aumenta o nível máximo em 20 e dá +10% de ataque e vida.
  */
+import { needText, rankCap, teamSlots } from './camp';
 import { insertByClass } from './formation';
 import { BALANCE } from '../data/balance';
 import { HEROES, STARTER_POOL } from '../data/heroes';
@@ -29,10 +30,8 @@ export function isRecruited(state: Pick<GameState, 'recruited'>, id: string) {
 }
 
 /** Vagas na equipe: 3 no começo, 5 depois de chegar à zona 10 (fica para sempre). */
-export function teamSize(state: Pick<GameState, 'maxZone'>) {
-  const t = BALANCE.team;
-  return (state.maxZone ?? 1) >= t.fullAtZone ? t.full : t.start;
-}
+/** Vagas na equipe: vêm do Quartel. */
+export const teamSize = (state: Pick<GameState, 'camp'>) => teamSlots(state);
 
 export class RosterError extends Error {}
 
@@ -107,6 +106,10 @@ export function promoteInfo(state: GameState, id: string) {
   return {
     def, rank, level, cap: levelCap(rank), maxed: rank >= MAX_RANK, atCap: level >= levelCap(rank),
     cost, missing, goldOk: state.gold >= cost.gold, frags, fragsOk: frags >= cost.fragments,
+    /** Quartel deixa ir para rank+1? */
+    quartelOk: rank + 1 <= rankCap(state),
+    /** o que falta no Quartel (vazio se ok) */
+    quartelNeed: rank + 1 <= rankCap(state) ? '' : needText(state, 'quartel', rank + 1 <= 1 ? 1 : rank + 2),
   };
 }
 
@@ -114,7 +117,7 @@ export function promoteInfo(state: GameState, id: string) {
 export function canPromote(state: GameState, id: string) {
   if (!isRecruited(state, id)) return false;
   const i = promoteInfo(state, id);
-  return i.atCap && !i.maxed && i.goldOk && i.fragsOk && !i.missing.length;
+  return i.atCap && !i.maxed && i.quartelOk && i.goldOk && i.fragsOk && !i.missing.length;
 }
 
 export function promote(state: GameState, id: string) {
@@ -122,6 +125,7 @@ export function promote(state: GameState, id: string) {
   if (!isRecruited(state, id)) throw new RosterError('Herói não recrutado');
   if (i.maxed) throw new RosterError('Já tem a ★ máxima');
   if (!i.atCap) throw new RosterError(`Chegue ao nível ${i.cap} primeiro`);
+  if (!i.quartelOk) throw new RosterError(i.quartelNeed);
   if (!i.fragsOk) throw new RosterError(`Faltam fragmentos (${i.frags}/${i.cost.fragments}) — vêm de baús de herói`);
   if (!i.goldOk) throw new RosterError('Ouro insuficiente');
   if (i.missing.length) throw new RosterError('Materiais insuficientes');

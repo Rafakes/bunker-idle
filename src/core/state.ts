@@ -1,7 +1,7 @@
 import { insertByClass } from './formation';
 import { BALANCE } from '../data/balance';
 import { HEROES } from '../data/heroes';
-import { anomalousChance, campAtk, campHp, emptyCamp, offlineHours, type BuildingId } from './camp';
+import { anomalousChance, campAtk, campHp, clampCaps, emptyCamp, offlineHours, type BuildingId } from './camp';
 import { emptyPrestige, prestigeGold, prestigeStat, type Prestige } from './prestige';
 import { baseRank, heroRank, isRecruited, levelCap, RANK_STAT, teamSize } from './roster';
 import type { HeroDef, Item, ItemSlot, Rarity, Tier } from '../data/types';
@@ -23,7 +23,7 @@ export interface HeroProgress {
 }
 
 export interface GameState {
-  version: 4;
+  version: 5;
   gold: number;
   credits: number; // só via compra — no protótipo fica sempre 0
   bunkerKeys: number;
@@ -76,7 +76,7 @@ const SAVE_KEY = 'bunker-idle-save';
 
 export function newGame(): GameState {
   return {
-    version: 4,
+    version: 5,
     gold: 0,
     credits: 0,
     bunkerKeys: 0,
@@ -227,6 +227,7 @@ export function onKill(state: GameState, kind: KillKind, rng: Rng) {
 
   const mult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
   const leveled = grantXp(state, BALANCE.xp.perKill * (state.zone + 1) * mult);
+  clampCaps(state);
   return { loot, leveled, chest, recipeChest, heroChest };
 }
 
@@ -252,6 +253,7 @@ export function onWaveCleared(state: GameState, wasBoss: boolean) {
   } else {
     state.wave++;
   }
+  clampCaps(state);
 }
 
 export function onTeamWiped(state: GameState, wasBoss: boolean) {
@@ -346,6 +348,8 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
   });
   state.bunkerKeys = Math.min(BALANCE.bunkerKey.maxStored, state.bunkerKeys + Math.round(keys * factor));
   grantXp(state, BALANCE.xp.perKill * (state.zone + 1) * kills).forEach((id) => leveled.add(id));
+  const rawGold = state.gold - before.gold;
+  clampCaps(state);
   track(state, 'kill', kills);
   track(state, 'gold', state.gold - before.gold);
 
@@ -362,6 +366,8 @@ export function offlineProgress(state: GameState, now = Date.now(), rngIn?: Rng)
     materials,
     leveled: [...leveled],
     limitHours: offlineHours(state),
+    /** ouro que não coube no Armazém */
+    lostGold: Math.max(0, rawGold - (state.gold - before.gold)),
   };
 }
 
@@ -397,12 +403,12 @@ export function load(): GameState {
 }
 
 /** Versão do save. Saves anteriores à 3 recomeçam do zero (ritmo novo do jogo). */
-export const SAVE_VERSION = 4; // 4: tiers C–SS com stats e habilidades próprias (recomeço)
+export const SAVE_VERSION = 5; // 5: Base com prédios que liberam e Armazém com limites (recomeço)
 
 export function migrate(old: Partial<GameState> & { version?: number }): GameState {
   const base = newGame();
   if ((old.version ?? 1) < SAVE_VERSION) return base;
-  const s = { ...base, ...old, version: SAVE_VERSION as 4 };
+  const s = { ...base, ...old, version: SAVE_VERSION as 5 };
   s.heroes = { ...base.heroes, ...(old.heroes ?? {}) };
   s.equipment = old.equipment ?? {};
   s.goal = old.goal ?? 0;

@@ -3,6 +3,7 @@
  * O servidor é quem decide: valida, aplica e guarda os números aleatórios usados (rolls),
  * para o navegador conseguir reproduzir exatamente o mesmo resultado.
  */
+import { clampCaps } from './camp';
 import { moveInTeam, sortFormation } from './formation';
 import { claimGoal, GoalError, type GoalReward } from './goals';
 import type { ItemSlot } from '../data/types';
@@ -157,6 +158,12 @@ export function parseAction(raw: unknown): Action {
 
 /** Aplica uma ação ao estado. Lança ActionError se não for permitida. */
 export function applyAction(state: GameState, action: Action, rng: Rng, now: number): ActionResult {
+  const r = applyActionRaw(state, action, rng, now);
+  clampCaps(state);
+  return r;
+}
+
+function applyActionRaw(state: GameState, action: Action, rng: Rng, now: number): ActionResult {
   const hero = (id: string) => heroDef(id) ?? fail('Herói desconhecido');
 
   switch (action.type) {

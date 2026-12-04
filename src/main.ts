@@ -10,7 +10,7 @@ import { BattleScene } from './game/BattleScene';
 import { GameController } from './game/controller';
 import { type Battle, type BattleEvent } from './core/combat';
 import { bunkerType, createBunkerBattle, hasBunkerPower, TOTAL_ROOMS, type BunkerResult, type BunkerTypeId } from './core/bunker';
-import { BUILDINGS, buildCost } from './core/camp';
+import { BUILDINGS, canBuild, goldCap } from './core/camp';
 import type { Action } from './core/actions';
 import { groupPower } from './core/state';
 import { BALANCE } from './data/balance';
@@ -143,7 +143,13 @@ function refreshHud() {
   $('skip-btn').hidden = !bunker || bunker.done;
   // Durante o Bunker, o ouro do baú só aparece quando você o abre.
   const pendingGold = bunker && !bunker.done ? bunker.result.rewards.gold : 0;
-  $('gold').innerHTML = `${icon('coin', 18)}<b>${fmtShort(state.gold - pendingGold)}</b>`;
+  // Ouro com o limite do Armazém: fica vermelho quando está cheio (o que entrar se perde).
+  const cap = goldCap(state);
+  const gold = state.gold - pendingGold;
+  const goldEl = $('gold');
+  goldEl.innerHTML = `${icon('coin', 18)}<b>${fmtShort(gold)}</b><small class="cap">/${fmtShort(cap)}</small><i class="cap-bar"><i style="width:${Math.min(100, (gold / cap) * 100)}%"></i></i>`;
+  goldEl.classList.toggle('full', gold >= cap * 0.98);
+  goldEl.title = gold >= cap * 0.98 ? 'Armazém cheio — gaste ou suba o Armazém' : `Armazém guarda até ${cap.toLocaleString('pt-BR')}`;
   $('credits').innerHTML = `${icon('gem', 18)}<b>${state.credits}</b>`;
   $('keys').innerHTML = `${icon('key', 18)}<b>${state.bunkerKeys}</b>`;
   $('power').innerHTML = `${icon('bolt', 16)}<b>${groupPower(state).toLocaleString('pt-BR')}</b><i class="pp-tag">PP</i>`;
@@ -224,12 +230,7 @@ function paintTabDots() {
   badge('chests', pendingCount(s) + albumReady(s).length);
   badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) && hasBunkerPower(s) ? 1 : 0);
   // Base: quantas construções dá para subir agora (ouro + materiais)
-  badge('camp', BUILDINGS.filter((b) => {
-    const lv = s.camp[b.id] ?? 0;
-    if (lv >= b.max) return false;
-    const c = buildCost(b, lv, s.zone);
-    return c.gold <= s.gold && Object.entries(c.materials).every(([m, n]) => (s.materials[m] ?? 0) >= n);
-  }).length);
+  badge('camp', BUILDINGS.filter((b) => canBuild(s, b)).length);
 }
 
 function rerender() {

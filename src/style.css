@@ -548,3 +548,23 @@ button.pulse:not([disabled]) { animation: pulseGold 1.6s ease-in-out infinite; }
 .alb-emoji { font-size: 26px; }
 .alb-diaries .story.locked { opacity: .55; border-left-color: #555; }
 .big-portrait { width: 96px; height: auto; image-rendering: pixelated; }
+
+/* ── v5: Base que libera ── */
+#gold { position: relative; }
+#gold .cap { opacity: .55; font-size: 10px; margin-left: 1px; }
+#gold .cap-bar { position: absolute; left: 8px; right: 8px; bottom: 1px; height: 2px; border-radius: 2px; background: #ffffff18; overflow: hidden; }
+#gold .cap-bar > i { display: block; height: 100%; background: #f2c14e; }
+#gold.full { border-color: #e2564f; }
+#gold.full .cap-bar > i { background: #e2564f; }
+#gold.full .cap { color: #ff8a80; opacity: 1; }
+.lock-note { display: block; margin: 6px 0; padding: 6px 8px; border-radius: 8px; background: #3a1f2a; border: 1px solid #e2564f55; color: #ffb4ad; font-size: 12px; line-height: 1.35; }
+.building.blocked { opacity: .82; }
+.building.blocked .lock-note { margin: 4px 0 0; }
+.building.qg { border-color: #f2c14e66; background: linear-gradient(#2e2840, #1b1726); }
+.building .cost-line i { opacity: .6; font-size: 10px; }
+.building .bad, .storage .bad, small.bad { color: #ff8a80; }
+.storage { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 10px; }
+.storage span { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 10px; background: #1d1a29; border: 1px solid var(--line); font-size: 12px; }
+.lock-tag { background: #3a1f2a !important; color: #ffb4ad !important; }
+.lock-btn { font-size: 11px; white-space: normal; line-height: 1.2; max-width: 150px; }
+.b-body small b.up { display: inline; font-size: inherit; font-weight: 700; }

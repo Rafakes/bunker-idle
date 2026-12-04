@@ -83,6 +83,8 @@ export interface EnhanceCtx {
   gold: () => number;
   have: (materialId: string) => number;
   run: () => Promise<ActionResult | null>;
+  /** trava da Oficina ('' = livre) */
+  lock?: (item: Item) => string;
   /** se houver, o botão de baixo vira "Voltar" e chama isto */
   onClose?: () => void;
 }
@@ -99,7 +101,8 @@ export function openEnhance(ctx: EnhanceCtx) {
       .map((k) => `<li><span>${STAT_LABEL[k]}</span><b>${fmt(now[k]!)}${info.maxed ? '' : ` → <span class="t-incomum">${fmt(next[k]!)}</span>`}</b></li>`)
       .join('');
     const haveMat = ctx.have(info.material);
-    const canPay = ctx.gold() >= info.gold && haveMat >= info.materialQty;
+    const lock = info.maxed ? '' : (ctx.lock?.(item) ?? '');
+    const canPay = !lock && ctx.gold() >= info.gold && haveMat >= info.materialQty;
     openModal(
       `<h2>⬆️ Aprimorar</h2>
        <div class="enhance-card ${flash ? `hit-${flash}` : ''}">${itemCard(item)}${flash ? `<div class="enhance-pop ${flash}">${flash === 'ok' ? `+${info.plus}!` : 'Falhou!'}</div>` : ''}</div>
@@ -113,7 +116,8 @@ export function openEnhance(ctx: EnhanceCtx) {
                 <li><span>${FAMILY_ICON[materialById(info.material)?.family ?? 'metal']} ${materialById(info.material)?.name}</span><b class="${haveMat >= info.materialQty ? '' : 'bad'}">${haveMat}/${info.materialQty}</b></li>
               </ul>
               <p class="muted">Se falhar, gasta o custo mas o item não perde nível.</p>
-              <button class="gold wide" id="enh-go" ${canPay ? '' : 'disabled'}>🔨 ${itemName(item)} → +${info.plus + 1}</button>`
+              ${lock ? `<p class="lock-note">🔒 +${info.plus + 1} precisa ${lock}</p>` : ''}
+              <button class="gold wide" id="enh-go" ${canPay ? '' : 'disabled'}>${lock ? '🔒 Suba a Oficina' : `🔨 ${itemName(item)} → +${info.plus + 1}`}</button>`
        }
        ${ctx.onClose ? '<button id="enh-back">Voltar</button>' : '<button data-close>Fechar</button>'}`,
       (box) => {
