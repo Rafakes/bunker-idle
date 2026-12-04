@@ -1,7 +1,7 @@
 import { FAMILIES, materialId } from '../data/materials';
 import type { Item, ItemSlot, MaterialFamily, Tier } from '../data/types';
 import { Battle } from './combat';
-import { tierForZone } from './drops';
+import { tierForZone, zoneGold } from './drops';
 import { createRng, type Rng } from './rng';
 import { canEnterBunker, grantBlueprint, groupPower, teamWithLevels, todayKey, type GameState } from './state';
 import { rollItem } from './synthesis';
@@ -114,7 +114,7 @@ export function rollBunkerRewards(type: BunkerType, zone: number, rooms: number,
   const boosters = Array(full ? 2 : 1).fill(materialId('essencia', tier));
   for (let i = 0; i < itemCount; i++) items.push(rollItem(recipeFor(type.slot, tier), boosters, 0, rng).item);
 
-  return { gold: 60 * zone * Math.max(1, rooms), materials, items, chest: chestFor(rooms) };
+  return { gold: zoneGold(zone, 10, 60 * zone) * Math.max(1, rooms), materials, items, chest: chestFor(rooms) };
 }
 
 /** Calcula o Bunker inteiro de uma vez (o servidor fará exatamente isto). */

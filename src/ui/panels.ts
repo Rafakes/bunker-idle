@@ -12,14 +12,14 @@ import { toast } from './account';
 import { autoPick, fusionChance, fusionCost, fusionGroups, nextRarity } from '../core/fusion';
 import { equip as equipItem, equippedBy, extraItems, findItem, heroBonus, itemScore, SLOT_LABEL, SLOTS, STAT_LABEL } from '../core/items';
 import { atLevelCap, groupPower, heroDef, heroMult, heroPower, powerIf, todayKey, trainCost, type GameState } from '../core/state';
-import { heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
+import { canPromote, heroRank, isRecruited, levelCap, MAX_RANK, promoteInfo, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost, offlineHours } from '../core/camp';
 import { EVAC_MIN_ZONE, MEDAL_ATK, MEDAL_GOLD, medalsFor } from '../core/prestige';
 import { CHEST_CAP, CHEST_TIERS, MISSION_TEXT, missionIcon, totalChests } from '../core/progress';
 import { sfx } from '../game/sfx';
 import { isRecommended } from '../core/formation';
-import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, statRange } from '../core/synthesis';
-import { RECIPES, recipeById, type Recipe } from '../data/recipes';
+import { checkCraft, MAX_CATALYSTS, rarityChances, refineCost, REFINE_INPUT, SELL_KEEP, sellPreview, statRange } from '../core/synthesis';
+import { bestRecipeLevel, isWeakRecipe, RECIPES, recipeById, recipeLevel, type Recipe } from '../data/recipes';
 import { openEnhance, playCraft } from './craft';
 import { enhanceInfo } from '../core/enhance';
 import { CHEST_LABEL, revealChest, revealHero, revealRecipe } from './chest';
@@ -109,7 +109,8 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
       const canTrain = !capped && state.gold >= trainCost(state, h.id);
       const xpPct = capped ? 100 : Math.round((p.xp / BALANCE.xp.toNext(p.level)) * 100);
       const inTeam = state.teamIds.includes(h.id);
-      return `<button class="hero-tile r-${h.rarity} ${inTeam ? 'in-team' : ''}" data-hero="${h.id}">
+      const promo = canPromote(state, h.id);
+      return `<button class="hero-tile r-${h.rarity} ${inTeam ? 'in-team' : ''} ${promo ? 'can-promote' : ''}" data-hero="${h.id}">
         ${inTeam ? '' : '<i class="tag-team bench">RESERVA</i>'}
         ${canTrain ? `<i class="tag-up">${icon('up', 14)}</i>` : capped && rank < MAX_RANK ? '<i class="tag-star">★</i>' : ''}
         <i class="tile-tier">${tierBadge(h.rarity)}</i>
@@ -118,7 +119,7 @@ function renderTeam(el: HTMLElement, ctx: PanelCtx) {
         <small>${ROLE[h.heroClass].icon} ${ROLE[h.heroClass].short} · Nv ${p.level} · ${ELEMENT_ICON[h.element]}</small>
         ${pp(heroPower(state, h.id))}
         ${rank ? stars(rank) : ''}
-        ${capped && rank < MAX_RANK ? '<small class="cap-note">Nv máx · ★ promover</small>' : `<div class="xp"><i style="width:${xpPct}%"></i></div>`}
+        ${capped && rank < MAX_RANK ? `<small class="cap-note">${promo ? '★ Promover agora!' : 'Nv máx · ★ promover'}</small>` : `<div class="xp"><i style="width:${xpPct}%"></i></div>`}
       </button>`;
     })
     .join('');
@@ -241,7 +242,7 @@ export function openHero(ctx: PanelCtx, heroId: string) {
 }
 
 /** Modal de promoção ★: mostra custo e o que ganha. */
-function openPromote(ctx: PanelCtx, heroId: string) {
+function openPromote(ctx: PanelCtx, heroId: string, back?: () => void) {
   const i = promoteInfo(ctx.state, heroId);
   const rows = Object.entries(i.cost.materials)
     .map(([m, n]) => {
@@ -274,11 +275,12 @@ function openPromote(ctx: PanelCtx, heroId: string) {
      <button class="gold wide" id="promo-go" ${ok ? '' : 'disabled'}>${ok ? 'Promover' : !i.fragsOk ? 'Faltam fragmentos 🧩' : 'Falta material ou ouro'}</button>
      <button id="promo-back">Voltar</button>`,
     (box) => {
-      box.querySelector('#promo-back')?.addEventListener('click', () => openHero(ctx, heroId));
+      const done = back ?? (() => openHero(ctx, heroId));
+      box.querySelector('#promo-back')?.addEventListener('click', done);
       box.querySelector('#promo-go')?.addEventListener('click', async () => {
         const r = await ctx.act({ type: 'promote', heroId });
         if (r) sfx.level();
-        openHero(ctx, heroId);
+        done();
       });
     },
   );
@@ -337,7 +339,7 @@ function openSlotPicker(ctx: PanelCtx, heroId: string, slot: ItemSlot) {
 
 function renderForge(el: HTMLElement, ctx: PanelCtx) {
   const s = ctx.state;
-  const canCraft = RECIPES.filter((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok).length;
+  const canCraft = RECIPES.filter((r) => s.blueprints.includes(r.id) && !isWeakRecipe(s.blueprints, r) && checkCraft(s, r).ok).length;
   const matCount = Object.values(s.materials).filter((n) => n > 0).length;
   const canFuse = fusionGroups(s).length;
   el.innerHTML = `<div class="seg seg4">
@@ -486,6 +488,7 @@ function renderItems(el: HTMLElement, ctx: PanelCtx) {
 }
 
 function renderMaterials(el: HTMLElement, { state, act }: PanelCtx) {
+  const sale = sellPreview(state.materials);
   const groups = FAMILIES.map((fam) => {
     const tiles = MATERIALS.filter((m) => m.family === fam && (state.materials[m.id] ?? 0) > 0).map((m) => {
       const n = state.materials[m.id];
@@ -499,16 +502,36 @@ function renderMaterials(el: HTMLElement, { state, act }: PanelCtx) {
     return tiles.length ? tiles.join('') : '';
   }).join('');
   el.innerHTML = groups
-    ? `${why('Materiais servem para <b>fabricar</b>, <b>aprimorar</b>, <b>promover ★</b> e <b>construir na Base</b>. Sobrando? Refine em tier maior.')}<p class="hint">Refinar: ${REFINE_INPUT} iguais → 1 do tier seguinte (cor mais rara).</p><div class="mat-grid">${groups}</div>`
+    ? `${why('Materiais servem para <b>fabricar</b>, <b>aprimorar</b>, <b>promover ★</b> e <b>construir na Base</b>. Sobrando? Refine em tier maior.')}<p class="hint">Refinar: ${REFINE_INPUT} iguais → 1 do tier seguinte (cor mais rara).</p>
+       ${sale.count ? `<div class="extras-row"><span>📦 <b>${fmt(sale.count)}</b> sobrando (acima de ${SELL_KEEP} de cada)</span><button id="sell-extras" class="gold small-btn">Vender · ${coin(sale.gold, 12)}</button></div>` : ''}
+       <div class="mat-grid">${groups}</div>`
     : `<div class="empty-state">${materialIcon('metal', 1, 48)}<p>Ainda sem materiais.<br>Deixe os heróis lutarem!</p></div>`;
   el.querySelectorAll<HTMLButtonElement>('[data-refine]').forEach((b) =>
     b.addEventListener('click', () => void act({ type: 'refine', id: b.dataset.refine! })),
+  );
+  el.querySelector('#sell-extras')?.addEventListener('click', () =>
+    openModal(
+      `<h2>📦 Vender sobras</h2>
+       <p>Vende <b>${fmt(sale.count)}</b> materiais por <b>${coin(sale.gold, 16)}</b>.</p>
+       ${why(`Fica <b>${SELL_KEEP} de cada</b> para fabricar, aprimorar e promover. O ouro vira ★, Base e treino.`)}
+       <div class="row2"><button id="sell-no">Agora não</button><button id="sell-yes" class="gold">Vender</button></div>`,
+      (box) => {
+        box.querySelector('#sell-no')?.addEventListener('click', closeModal);
+        box.querySelector('#sell-yes')?.addEventListener('click', async () => {
+          const r = await act({ type: 'sellExtras' });
+          closeModal();
+          if (r?.type === 'sell') toast(`+${fmt(r.gold)} de ouro`);
+        });
+      },
+    ),
   );
 }
 
 let synthFilter: ItemSlot | 'all' = 'all';
 let selectedRecipe: string | null = null;
 let catalysts: string[] = [];
+/** Receita fraca com essência boa: o primeiro toque em Fabricar só avisa. */
+let wasteConfirm = false;
 
 function costChips(state: GameState, recipe: Recipe, extra: string[] = []) {
   const need: Record<string, number> = { ...recipe.cost };
@@ -526,7 +549,8 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
   const { state } = ctx;
   const known = RECIPES.filter((r) => state.blueprints.includes(r.id));
   if (!selectedRecipe || !state.blueprints.includes(selectedRecipe)) {
-    selectedRecipe = (known.find((r) => checkCraft(state, r).ok) ?? known[0])?.id ?? null;
+    const strong = known.filter((r) => !isWeakRecipe(state.blueprints, r));
+    selectedRecipe = (strong.find((r) => checkCraft(state, r).ok) ?? strong[0] ?? known[0])?.id ?? null;
     catalysts = [];
   }
   catalysts = catalysts.filter((id, i) => (state.materials[id] ?? 0) > catalysts.slice(0, i).filter((x) => x === id).length);
@@ -539,6 +563,12 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
     const chances = rarityChances(catalysts);
     const essences = MATERIALS.filter((m) => m.family === 'essencia' && (state.materials[m.id] ?? 0) - catalysts.filter((x) => x === m.id).length > 0);
     const reason = check.missing.length ? 'Falta material' : check.goldMissing ? `Falta ${fmt(check.goldMissing)} de ouro` : '';
+    const weak = isWeakRecipe(state.blueprints, recipe);
+    const strongCats = catalysts.filter((id) => (materialById(id)?.tier ?? 1) >= 2);
+    wasteConfirm = weak && strongCats.length > 0;
+    const weakNote = weak
+      ? `<p class="warn-line">⚠️ Item <b>Nv ${recipeLevel(recipe)}</b> — você já tem receita de <b>Nv ${bestRecipeLevel(state.blueprints, recipe.slot)}</b> para ${SLOT_LABEL[recipe.slot].toLowerCase()}. Sai fraco; só serve para fundir ou desmontar.${strongCats.length ? ' <b>Não gaste essência boa nele.</b>' : ''}</p>`
+      : '';
     const bars = (['comum', 'incomum', 'raro', 'epico', 'lendario'] as Rarity[])
       .map((r) => `<i class="b-${r}" style="flex:${Math.max(chances[r], 0.4)}" title="${RARITY_LABEL[r]} ${chances[r].toFixed(1)}%"></i>`)
       .join('');
@@ -547,7 +577,7 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
     detail = `<div class="recipe-detail">
       <div class="rd-head">
         <div class="rd-icon">${slotIcon(recipe.slot, tierTint(recipe), 44)}</div>
-        <div><b>${recipe.name}</b><small>${SLOT_LABEL[recipe.slot]} · Nv ${recipe.level ?? recipe.tier * 10} · ${recipe.basic ? 'Básico' : `T${recipe.tier}`}</small>
+        <div><b>${recipe.name}${weak ? '<i class="weak-tag">fraco</i>' : ''}</b><small>${SLOT_LABEL[recipe.slot]} · Nv ${recipeLevel(recipe)} · ${recipe.basic ? 'Básico' : `T${recipe.tier}`}</small>
         <small>${STAT_LABEL[sr.primary]} <b>${sr.primaryRange[0]}–${srL.primaryRange[1]}</b></small></div>
       </div>
       <div class="costs">${costChips(state, recipe)}<span class="cost ${state.gold >= recipe.gold ? 'ok' : 'bad'}">${icon('coin', 16)} <b>${fmt(recipe.gold)}</b></span></div>
@@ -560,7 +590,8 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
           ${catalysts.length < MAX_CATALYSTS ? essences.map((m) => `<button class="mat-chip" data-cat-add="${m.id}">${materialIcon(m.family, m.tier, 14)} + ${m.name} (${(state.materials[m.id] ?? 0) - catalysts.filter((x) => x === m.id).length})</button>`).join('') : ''}
         </div>
       </div>
-      <button id="do-craft" class="gold wide big-btn" ${check.ok ? '' : 'disabled'}>${check.ok ? `${icon('hammer', 20)} Fabricar` : reason}</button>
+      ${weakNote}
+      <button id="do-craft" class="${wasteConfirm ? '' : 'gold'} wide big-btn" ${check.ok ? '' : 'disabled'}>${check.ok ? `${icon('hammer', 20)} ${wasteConfirm ? 'Fabricar mesmo assim' : 'Fabricar'}` : reason}</button>
       <small class="muted center block">Épico garantido em ${BALANCE.synth.pityEpicAfter - state.pity} fabricações</small>
     </div>`;
   }
@@ -570,9 +601,10 @@ function renderSynth(el: HTMLElement, ctx: PanelCtx) {
     ${slotChips('rfilter', synthFilter, 'Todas')}
     <div class="recipe-grid">${list.map((r) => {
       if (!state.blueprints.includes(r.id)) return `<div class="recipe-tile locked">${icon('lock', 26)}<small>${SLOT_LABEL[r.slot]} T${r.tier}</small></div>`;
-      const ok = checkCraft(state, r).ok;
-      return `<button class="recipe-tile ${r.id === selectedRecipe ? 'active' : ''} ${ok ? 'can' : ''}" data-recipe="${r.id}">
-        ${ok ? '<i class="tag-ok">✓</i>' : ''}${slotIcon(r.slot, tierTint(r), 32)}<small>${r.name}</small></button>`;
+      const weakR = isWeakRecipe(state.blueprints, r);
+      const ok = checkCraft(state, r).ok && !weakR;
+      return `<button class="recipe-tile ${r.id === selectedRecipe ? 'active' : ''} ${ok ? 'can' : ''} ${weakR ? 'weak' : ''}" data-recipe="${r.id}">
+        ${ok ? '<i class="tag-ok">✓</i>' : ''}${slotIcon(r.slot, tierTint(r), 32)}<small>${r.name}</small>${weakR ? '<i class="weak-tag">fraco</i>' : ''}</button>`;
     }).join('')}</div>
     <p class="hint">Receitas novas saem de ${chestIcon('receitas', 16)} baús de receitas.</p>
     ${why('Itens deixam os heróis mais fortes (+PP). Receita de tier maior = item de nível maior. <b>Essência</b> como catalisador aumenta a chance de raridade alta.')}`;
@@ -786,9 +818,24 @@ function buildWhy(state: GameState, id: string) {
 function openEvacuate(ctx: PanelCtx, gain: number, best: number) {
   const s = ctx.state;
   const after = s.prestige.medals + gain;
+  // O ouro some ao evacuar, mas ★ e Base ficam: avisa o que dá para comprar antes.
+  const promos = s.recruited.filter((id) => canPromote(s, id)).map((id) => heroDef(id)!);
+  const builds = BUILDINGS.filter((b) => {
+    const lv = s.camp[b.id] ?? 0;
+    if (lv >= b.max) return false;
+    const c = buildCost(b, lv, s.zone);
+    return s.gold >= c.gold && Object.entries(c.materials).every(([m, n]) => (s.materials[m] ?? 0) >= n);
+  });
+  const warn = promos.length || builds.length
+    ? `<div class="evac-warn">⚠️ Você vai perder <b>${fmt(s.gold)} de ouro</b>. Gaste antes no que <b>fica para sempre</b>:
+         <ul>${promos.map((h) => `<li>★ Promover <b>${h.name}</b></li>`).join('')}${builds.map((b) => `<li>${b.icon} ${b.name} Nv ${(s.camp[b.id] ?? 0) + 1}</li>`).join('')}</ul>
+         <div class="row2">${promos.length ? `<button id="evac-promo" class="gold">★ Promover ${promos[0].name}</button>` : ''}${builds.length ? `<button id="evac-build" class="gold">${builds[0].icon} Construir</button>` : ''}</div>
+       </div>`
+    : '';
   openModal(
     `<h2>🚁 Evacuar o bunker?</h2>
      <p>Você chegou à <b>zona ${best}</b>. O helicóptero leva a equipe de volta ao início, mais forte.</p>
+     ${warn}
      <ul class="list">
        <li><span>🎖️ Medalhas</span><b>${s.prestige.medals} → ${after}</b></li>
        <li><span>⚔️ Força da equipe</span><b>+${Math.round(after * MEDAL_ATK * 100)}%</b></li>
@@ -798,9 +845,14 @@ function openEvacuate(ctx: PanelCtx, gain: number, best: number) {
      <p class="muted small">Zona 1 · ouro ${fmt(s.gold)} → 0 · níveis dos heróis → 1</p>
      <h3>Fica</h3>
      <p class="muted small">Itens e aprimoramentos, ★, Base, heróis, receitas, materiais, baús e missões.</p>
-     <div class="row2"><button id="evac-no">Ainda não</button><button id="evac-yes" class="gold">Evacuar!</button></div>`,
+     <div class="row2"><button id="evac-no">Ainda não</button><button id="evac-yes" class="${warn ? '' : 'gold'}">${warn ? 'Evacuar mesmo assim' : 'Evacuar!'}</button></div>`,
     (box) => {
       box.querySelector('#evac-no')?.addEventListener('click', closeModal);
+      box.querySelector('#evac-promo')?.addEventListener('click', () => openPromote(ctx, promos[0].id, () => openEvacuate(ctx, gain, best)));
+      box.querySelector('#evac-build')?.addEventListener('click', async () => {
+        await ctx.act({ type: 'build', id: builds[0].id });
+        openEvacuate(ctx, gain, best);
+      });
       box.querySelector('#evac-yes')?.addEventListener('click', async () => {
         const r = await ctx.act({ type: 'evacuate' });
         closeModal();

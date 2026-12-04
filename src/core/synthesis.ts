@@ -11,6 +11,7 @@ import { recipeById, type Recipe } from '../data/recipes';
 import type { Item, ItemSlot, Rarity, StatKey, Tier } from '../data/types';
 import { STAT_SCALE } from './items';
 import { weightedPick, type Rng } from './rng';
+import { killGold } from './drops';
 
 /** Atributo principal de cada tipo de item. */
 export const SLOT_STAT: Record<ItemSlot, StatKey> = {
@@ -154,4 +155,36 @@ export function refine(materials: Record<string, number>, id: string, gold: numb
   const out = materialId(m.family, (m.tier + 1) as Tier);
   materials[out] = (materials[out] ?? 0) + 1;
   return { out, cost };
+}
+
+/** Quanto de cada material fica guardado ao vender sobras. */
+export const SELL_KEEP = 50;
+
+/** Preço de 1 unidade: metade do ouro de uma baixa na zona média do tier (T1 ≈ 4 · T4 ≈ 190). */
+export function materialPrice(id: string) {
+  const m = materialById(id);
+  return m ? Math.max(1, Math.round(killGold(m.tier * 5 - 2) / 2)) : 0;
+}
+
+/** O que sai ao vender tudo acima de SELL_KEEP de cada material. */
+export function sellPreview(materials: Record<string, number>) {
+  let gold = 0;
+  let count = 0;
+  const sold: Record<string, number> = {};
+  for (const [id, have] of Object.entries(materials)) {
+    const n = Math.max(0, have - SELL_KEEP);
+    if (!n || !materialById(id)) continue;
+    sold[id] = n;
+    count += n;
+    gold += n * materialPrice(id);
+  }
+  return { gold, count, sold };
+}
+
+export function sellExtras(state: { gold: number; materials: Record<string, number> }) {
+  const p = sellPreview(state.materials);
+  if (!p.count) return null;
+  for (const [id, n] of Object.entries(p.sold)) state.materials[id] -= n;
+  state.gold += p.gold;
+  return p;
 }

@@ -66,3 +66,14 @@ export const RECIPES: Recipe[] = [
 export const recipeById = (id: string) => RECIPES.find((x) => x.id === id);
 export const STARTING_RECIPES = RECIPES.filter((x) => x.basic).map((x) => x.id);
 export const recipeFor = (slot: ItemSlot, tier: Tier) => RECIPES.find((x) => x.slot === slot && x.tier === tier && !x.basic)!;
+
+export const recipeLevel = (r: Recipe) => r.level ?? r.tier * 10;
+
+/** Receita bem abaixo da melhor que o jogador já tem para o mesmo espaço: o item sai fraco demais. */
+export function isWeakRecipe(blueprints: string[], r: Recipe) {
+  const best = Math.max(0, ...RECIPES.filter((x) => x.slot === r.slot && blueprints.includes(x.id)).map(recipeLevel));
+  return recipeLevel(r) <= best - 15;
+}
+
+export const bestRecipeLevel = (blueprints: string[], slot: Recipe['slot']) =>
+  Math.max(0, ...RECIPES.filter((x) => x.slot === slot && blueprints.includes(x.id)).map(recipeLevel));

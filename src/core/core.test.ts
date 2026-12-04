@@ -635,3 +635,43 @@ describe('fusão', () => {
     expect(() => fuse(s, ['l1', 'l2', 'l3'], () => 0)).toThrow(/máxima/);
   });
 });
+
+import { killGold, zoneGold } from './drops';
+import { materialPrice, sellExtras, SELL_KEEP } from './synthesis';
+import { canPromote } from './roster';
+import { isWeakRecipe, RECIPES as ALL_RECIPES } from '../data/recipes';
+
+describe('terceira avaliação', () => {
+  it('prêmios de ouro crescem com a zona e nunca caem abaixo do antigo', () => {
+    expect(zoneGold(1, 40, 100)).toBe(100);
+    expect(zoneGold(16, 40, 1600)).toBe(Math.round(40 * killGold(16)));
+    expect(zoneGold(16, 40, 1600)).toBeGreaterThan(5 * 1600);
+  });
+
+  it('vender sobras deixa SELL_KEEP de cada e paga mais por tier alto', () => {
+    const s = { gold: 0, materials: { metal_t3: 200, metal_t4: 30, tecido_t1: 51 } as Record<string, number> };
+    const r = sellExtras(s)!;
+    expect(s.materials).toEqual({ metal_t3: SELL_KEEP, metal_t4: 30, tecido_t1: SELL_KEEP });
+    expect(r.count).toBe(151);
+    expect(s.gold).toBe(150 * materialPrice('metal_t3') + materialPrice('tecido_t1'));
+    expect(materialPrice('metal_t4')).toBeGreaterThan(materialPrice('metal_t1') * 20);
+    expect(sellExtras(s)).toBeNull();
+  });
+
+  it('canPromote só com herói no nível máximo e custo pago', () => {
+    const s = newGame();
+    s.recruited = ['tiago'];
+    expect(canPromote(s, 'tiago')).toBe(false);
+    s.heroes.tiago.level = 20;
+    s.gold = 1e6;
+    s.materials = { quimicos_t1: 99, essencia_t1: 99, quimicos_t2: 99, essencia_t2: 99 };
+    expect(canPromote(s, 'tiago')).toBe(true);
+  });
+
+  it('receita básica fica "fraca" quando já tem uma 2 tiers acima', () => {
+    const basic = ALL_RECIPES.find((r) => r.id === 'jaqueta_rasgada')!;
+    expect(isWeakRecipe(['jaqueta_rasgada', 'colete_pneu'], basic)).toBe(false);
+    expect(isWeakRecipe(['jaqueta_rasgada', 'jaqueta'], basic)).toBe(true);
+    expect(isWeakRecipe(['jaqueta_rasgada', 'jaqueta'], ALL_RECIPES.find((r) => r.id === 'jaqueta')!)).toBe(false);
+  });
+});

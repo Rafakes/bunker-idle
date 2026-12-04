@@ -10,7 +10,7 @@ import { enterBunker, type BunkerResult, type BunkerTypeId } from './bunker';
 import { autoEquip, dismantle, equip, extraItems, findItem, SLOTS, unequip } from './items';
 import type { Rng } from './rng';
 import { challengeBoss, heroDef, toggleTeamMember, trainHero, atLevelCap, type GameState } from './state';
-import { CraftError, MAX_CATALYSTS, craft, refine } from './synthesis';
+import { CraftError, MAX_CATALYSTS, craft, refine, SELL_KEEP, sellExtras } from './synthesis';
 import { enhance, EnhanceError } from './enhance';
 import { ChestError, openChest, openRecipeChest, type ChestRewards, type RecipeChestResult } from './chests';
 import { claimMission, MissionError, track } from './progress';
@@ -35,6 +35,7 @@ export type Action =
   | { type: 'refine'; id: string }
   | { type: 'dismantle'; uid: string }
   | { type: 'dismantleExtras' }
+  | { type: 'sellExtras' }
   | { type: 'fuse'; uids: string[] }
   | { type: 'train'; heroId: string }
   | { type: 'equip'; heroId: string; uid: string }
@@ -57,6 +58,7 @@ export type ActionResult =
   | { type: 'heroChest'; result: HeroChestResult }
   | { type: 'recipeChest'; result: RecipeChestResult }
   | { type: 'dismantle'; gold: number; materials: Record<string, number>; count?: number }
+  | { type: 'sell'; gold: number; count: number }
   | { type: 'fuse'; result: FusionResult }
   | { type: 'bunker'; result: BunkerResult }
   | { type: 'ok' };
@@ -101,6 +103,8 @@ export function parseAction(raw: unknown): Action {
       return { type: 'dismantle', uid: str('uid') };
     case 'dismantleExtras':
       return { type: 'dismantleExtras' };
+    case 'sellExtras':
+      return { type: 'sellExtras' };
     case 'fuse':
       return { type: 'fuse', uids: strArr('uids', 3) };
     case 'train':
@@ -203,6 +207,10 @@ export function applyAction(state: GameState, action: Action, rng: Rng, now: num
         if (e instanceof FusionError) fail(e.message);
         throw e;
       }
+    case 'sellExtras': {
+      const r = sellExtras(state) ?? fail(`Nada acima de ${SELL_KEEP} para vender`);
+      return { type: 'sell', gold: r.gold, count: r.count };
+    }
     case 'dismantleExtras': {
       const extras = extraItems(state);
       if (!extras.length) fail('Nenhuma sobra para desmontar');

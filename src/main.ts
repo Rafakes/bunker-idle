@@ -1,7 +1,8 @@
 import { currentGoal, rewardText } from './core/goals';
 import { checkCraft } from './core/synthesis';
-import { RECIPES } from './data/recipes';
+import { isWeakRecipe, RECIPES } from './data/recipes';
 import { atLevelCap, todayKey } from './core/state';
+import { canPromote } from './core/roster';
 import * as Phaser from 'phaser';
 import './style.css';
 import { BattleScene } from './game/BattleScene';
@@ -205,14 +206,16 @@ function paintGoal() {
 function paintTabDots() {
   const s = ctrl.state;
   const train = s.recruited.filter((id) => !atLevelCap(s, id) && s.gold >= BALANCE.xp.trainCost(s.heroes[id]?.level ?? 1)).length;
-  const craft = RECIPES.filter((r) => s.blueprints.includes(r.id) && checkCraft(s, r).ok).length;
+  const craft = RECIPES.filter((r) => s.blueprints.includes(r.id) && !isWeakRecipe(s.blueprints, r) && checkCraft(s, r).ok).length;
   const badge = (t: Tab, n: number) => {
     const el = document.querySelector<HTMLElement>(`.tabs [data-tab="${t}"] .t-badge`);
     if (!el) return;
     el.hidden = n <= 0;
     el.textContent = n > 9 ? '9+' : String(n);
   };
-  badge('team', train);
+  const promo = s.recruited.filter((id) => canPromote(s, id)).length;
+  badge('team', train + promo);
+  document.querySelector('.tabs [data-tab="team"] .t-badge')?.classList.toggle('star', promo > 0);
   badge('forge', craft);
   badge('chests', pendingCount(s));
   badge('bunker', !bunker && (s.lastBunkerDay !== todayKey() || s.bunkerKeys > 0) && hasBunkerPower(s) ? 1 : 0);

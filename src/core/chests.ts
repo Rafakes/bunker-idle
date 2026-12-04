@@ -6,7 +6,7 @@ import { BALANCE } from '../data/balance';
 import { FAMILIES, materialId } from '../data/materials';
 import { recipeFor } from '../data/recipes';
 import type { ChestTier, Item, Tier } from '../data/types';
-import { tierForZone } from './drops';
+import { tierForZone, zoneGold } from './drops';
 import { SLOTS } from './items';
 import { track } from './progress';
 import type { Rng } from './rng';
@@ -21,10 +21,10 @@ export interface ChestRewards {
   blueprint: string | null;
 }
 
-const CFG: Record<ChestTier, { mats: [number, number]; gold: number; essence: number; item: number; blueprint: number; upTier: number }> = {
-  madeira: { mats: [3, 5], gold: 100, essence: 0, item: 0, blueprint: 0.1, upTier: 0 },
-  ferro: { mats: [6, 9], gold: 300, essence: 1, item: 0.4, blueprint: 0.25, upTier: 0.15 },
-  ouro: { mats: [10, 14], gold: 1000, essence: 2, item: 1, blueprint: 0.6, upTier: 0.35 },
+const CFG: Record<ChestTier, { mats: [number, number]; gold: number; kills: number; essence: number; item: number; blueprint: number; upTier: number }> = {
+  madeira: { mats: [3, 5], gold: 100, kills: 20, essence: 0, item: 0, blueprint: 0.1, upTier: 0 },
+  ferro: { mats: [6, 9], gold: 300, kills: 60, essence: 1, item: 0.4, blueprint: 0.25, upTier: 0.15 },
+  ouro: { mats: [10, 14], gold: 1000, kills: 200, essence: 2, item: 1, blueprint: 0.6, upTier: 0.35 },
 };
 
 export class ChestError extends Error {}
@@ -42,7 +42,7 @@ export function openChest(state: GameState, tier: ChestTier, rng: Rng): ChestRew
   for (let i = 0; i < count; i++) add(materialId(FAMILIES[Math.floor(rng() * FAMILIES.length)], rng() < cfg.upTier ? up : t));
   for (let i = 0; i < cfg.essence; i++) add(materialId('essencia', tier === 'ouro' ? up : t));
 
-  const gold = Math.round(cfg.gold * state.zone * (0.8 + rng() * 0.4));
+  const gold = Math.round(zoneGold(state.zone, cfg.kills, cfg.gold * state.zone) * (0.8 + rng() * 0.4));
   const items: Item[] = [];
   if (rng() < cfg.item) {
     const slot = SLOTS[Math.floor(rng() * SLOTS.length)];
@@ -75,7 +75,7 @@ export function openRecipeChest(state: GameState, rng: Rng): RecipeChestResult {
   track(state, 'open');
   if (blueprint) return { blueprint, consolation: null };
   const essence = materialId('essencia', t);
-  const gold = 300 * state.zone;
+  const gold = zoneGold(state.zone, 50, 300 * state.zone);
   state.materials[essence] = (state.materials[essence] ?? 0) + 3;
   const up = Math.min(4, t + 1) as Tier;
   const upMat = materialId(FAMILIES[Math.floor(rng() * FAMILIES.length)], up);

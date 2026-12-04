@@ -505,3 +505,16 @@ button.gold .pp-gain { color: #1f5a1f; background: #d8ffd0; border-radius: 6px; 
 .list.gains b { text-align: right; }
 @keyframes pulseGold { 0%, 100% { box-shadow: 0 0 0 0 #ffd84a66; } 50% { box-shadow: 0 0 0 6px #ffd84a00; } }
 button.pulse:not([disabled]) { animation: pulseGold 1.6s ease-in-out infinite; }
+.t-badge.star { background: var(--gold); color: #2a1c00; }
+.hero-tile.can-promote { border-color: var(--gold); box-shadow: 0 0 0 2px #ffd84a88, 0 0 14px #ffd84a66; animation: promoGlow 1.6s ease-in-out infinite; }
+.hero-tile .cap-note { color: #ffd84a; }
+.hero-tile.can-promote .cap-note { font-weight: 700; color: var(--gold); }
+@keyframes promoGlow { 50% { box-shadow: 0 0 0 2px #ffd84acc, 0 0 22px #ffd84aaa; } }
+.evac-warn { background: #3a2a0a; border: 1px solid var(--gold); border-radius: 10px; padding: 10px; margin: 8px 0; }
+.evac-warn b { color: var(--gold); }
+.evac-warn ul { margin: 6px 0; padding-left: 18px; }
+.evac-warn .row2 { margin-top: 6px; }
+.weak-tag { font-style: normal; font-size: 10px; color: #c9a; background: #3a2030; border-radius: 6px; padding: 1px 5px; margin-left: 4px; }
+.recipe-tile.weak { opacity: .55; }
+.recipe-tile .weak-tag { display: block; margin: 2px auto 0; width: fit-content; }
+.warn-line { font-size: 12px; background: #3a2030; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }

@@ -17,7 +17,7 @@ import { createRng } from '../core/rng';
 import { equippedBy, heroBonus, itemScore } from '../core/items';
 import { currentGoal } from '../core/goals';
 import { canEnterBunker, trainCost, atLevelCap } from '../core/state';
-import { promoteInfo, teamSize } from '../core/roster';
+import { canPromote, teamSize } from '../core/roster';
 import { BUILDINGS, buildCost } from '../core/camp';
 import { hasBunkerPower } from '../core/bunker';
 import { checkCraft } from '../core/synthesis';
@@ -370,11 +370,7 @@ function missed(st: GameState, now = Date.now()) {
     chests: st.chests.madeira + st.chests.ferro + st.chests.ouro + st.heroChests + st.recipeChests,
     bunkerFree: st.teamIds.length > 0 && st.lastBunkerDay !== todayKey(new Date(now)),
     trainable: team.filter((h) => !atLevelCap(st, h) && trainCost(st, h) <= st.gold).length,
-    promotable: team.filter((h) => {
-      if (!atLevelCap(st, h)) return false;
-      const i = promoteInfo(st, h);
-      return i.goldOk && i.fragsOk && !i.missing.length && !i.maxed;
-    }).length,
+    promotable: team.filter((h) => canPromote(st, h)).length,
     buildable: BUILDINGS.filter((b) => {
       const lv = st.camp[b.id] ?? 0;
       if (lv >= b.max) return false;
@@ -429,6 +425,7 @@ function summarize(r: ActionResult): Record<string, unknown> {
   if (r.type === 'synth') return { rarity: r.item.rarity, slot: r.item.slot, level: r.item.level };
   if (r.type === 'bunker') return { rooms: r.result.roomsCleared, chest: r.result.rewards.chest, gold: r.result.rewards.gold };
   if (r.type === 'dismantle') return { gold: r.gold, count: r.count ?? 1 };
+  if (r.type === 'sell') return { gold: r.gold, count: r.count };
   if (r.type === 'fuse') return { from: r.result.from, success: r.result.success, chance: r.result.chance, level: r.result.item.level };
   if (r.type === 'openChest') return { tier: r.rewards.tier, gold: r.rewards.gold, items: r.rewards.items.length, blueprint: r.rewards.blueprint };
   if (r.type === 'claim') return { chest: r.chest, gold: r.gold };

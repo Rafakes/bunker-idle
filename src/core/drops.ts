@@ -6,6 +6,12 @@ import type { HeroDef, MaterialFamily, Tier } from '../data/types';
 /** O que importa de um herói para os drops: profissão, nível e bônus da ferramenta (%). */
 export type DropHero = Pick<HeroDef, 'profession'> & { level?: number; dropBonus?: number };
 
+/** Ouro de uma baixa comum na zona (sem bônus). Base para os prêmios fixos crescerem com a zona. */
+export const killGold = (zone: number) => BALANCE.goldPerKill * zone * BALANCE.goldGrowth ** (zone - 1);
+
+/** Prêmio de ouro que cresce com a zona: vale `kills` baixas, nunca menos que o valor antigo (`floor`). */
+export const zoneGold = (zone: number, kills: number, floor: number) => Math.round(Math.max(floor, kills * killGold(zone)));
+
 export function professionStrength(h: DropHero) {
   return BALANCE.professionBonus * (1 + 0.02 * ((h.level ?? 1) - 1)) * (1 + (h.dropBonus ?? 0) / 100);
 }
@@ -41,7 +47,7 @@ export function rollKill(team: DropHero[], zone: number, kind: KillKind, rng: Rn
   const loot: KillLoot = { gold: 0, materials: {}, bunkerKey: false };
   const kindMult = kind === 'boss' ? 10 : kind === 'anomalous' ? 4 : 1;
 
-  loot.gold = Math.round(BALANCE.goldPerKill * zone * BALANCE.goldGrowth ** (zone - 1) * kindMult * goldMultiplier(team));
+  loot.gold = Math.round(killGold(zone) * kindMult * goldMultiplier(team));
 
   const drops = kind === 'common' ? (rng() < BALANCE.baseMaterialDropChance ? 1 : 0) : kindMult;
   const weights = familyWeights(team);

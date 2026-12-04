@@ -4,6 +4,7 @@
  */
 import type { ChestTier } from '../data/types';
 import type { Rng } from './rng';
+import { zoneGold } from './drops';
 
 export type Chests = Record<ChestTier, number>;
 export const CHEST_CAP = 20;
@@ -70,7 +71,7 @@ function target(kind: MissionKind, zone: number): number {
     case 'kill': return 600;
     case 'boss': return 2;
     case 'anomalous': return 2;
-    case 'gold': return Math.round((3000 * zone) / 100) * 100;
+    case 'gold': return Math.round(zoneGold(zone, 300, 3000 * zone) / 100) * 100;
     case 'craft': return 5;
     case 'enhance': return 3;
     case 'open': return 3;
@@ -88,7 +89,7 @@ export function ensureDaily(s: ProgressState, now: number, rng: Rng) {
   const missions: Mission[] = [];
   for (let i = 0; i < 3; i++) {
     const kind = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    missions.push({ id: `${day}:${kind}`, kind, target: target(kind, s.zone), progress: 0, claimed: false, reward: 'ferro', gold: 150 * s.zone });
+    missions.push({ id: `${day}:${kind}`, kind, target: target(kind, s.zone), progress: 0, claimed: false, reward: 'ferro', gold: zoneGold(s.zone, 30, 150 * s.zone) });
   }
   s.daily = { day, missions, bonusClaimed: false };
   return true;

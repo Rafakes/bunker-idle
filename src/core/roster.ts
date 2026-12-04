@@ -110,6 +110,13 @@ export function promoteInfo(state: GameState, id: string) {
   };
 }
 
+/** Pode promover agora (no nível máximo e com tudo o que precisa). */
+export function canPromote(state: GameState, id: string) {
+  if (!isRecruited(state, id)) return false;
+  const i = promoteInfo(state, id);
+  return i.atCap && !i.maxed && i.goldOk && i.fragsOk && !i.missing.length;
+}
+
 export function promote(state: GameState, id: string) {
   const i = promoteInfo(state, id);
   if (!isRecruited(state, id)) throw new RosterError('Herói não recrutado');
